@@ -615,6 +615,7 @@
     <button class="tab-btn" onclick="csVer('gev')">Gastos por evento</button>
     <button class="tab-btn" onclick="csVer('gn')">Gastos del negocio</button>
     <button class="tab-btn" onclick="csVer('cat')">Precio vs costo del catálogo</button>
+    <button class="tab-btn" onclick="csVer('of')">Oferta 2027</button>
   </div>
   <div id="cs-body"></div>
 </div><!-- /tab-costos -->
@@ -1874,9 +1875,59 @@ async function csVer(v) {
   _csVista = v; sessionStorage.setItem('f7_cs', v);
   document.querySelectorAll('#cs-sub .tab-btn').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${v}'`)));
   const el = document.getElementById('cs-body'); el.innerHTML = 'Cargando…';
-  try { el.innerHTML = await ({ vig: csVig, prov: csProv, evp: csEvp, gev: csGev, gn: csGn, cat: csCat })[v](); }
+  try { el.innerHTML = await ({ vig: csVig, prov: csProv, evp: csEvp, gev: csGev, gn: csGn, cat: csCat, of: csOf })[v](); }
   catch (e) { el.innerHTML = `<p style="color:#f87171">Error: ${csEsc(e.message)}</p>`; }
 }
+// --- oferta de paquetes (oferta_paquetes / oferta_items / oferta_conceptos + v_oferta_*)
+async function csOf() {
+  const [base, paq, items, con, par] = await Promise.all([
+    sbGet('/rest/v1/v_oferta_base?select=*'), sbGet('/rest/v1/v_oferta_paquete?select=*&activo=eq.true&order=anio.desc,orden'),
+    sbGet('/rest/v1/oferta_items?select=*&order=orden'), sbGet('/rest/v1/v_oferta_concepto?select=*&order=orden'),
+    sbGet('/rest/v1/parametros?grupo=eq.oferta&select=clave,etiqueta,valor&order=orden')]);
+  const b = base[0] || {}, C = Object.fromEntries(con.map(c => [c.slug, c])), P = Object.fromEntries(par.map(p => [p.clave, p.valor]));
+  const col = v => v == null ? '' : `color:${v >= 0 ? '#34d399' : '#f87171'}`;
+  const card = (l, v, s) => `<div style="background:#1f2433;border:1px solid #2d3448;border-radius:10px;padding:10px 14px;min-width:150px"><div style="font-size:.72rem;color:#9ca3af">${l}</div><div style="font-size:1.15rem;font-weight:700">${v}</div>${s ? `<div style="font-size:.7rem;color:#6b7280">${s}</div>` : ''}</div>`;
+  const cst = (c, h) => { const k = c.por_hora ? h : 1; return { per: c.c_personal * k, eq: c.c_equipo * k, ins: c.c_insumos * k, pr: c.precio_suelto * k }; };
+  const paqHtml = paq.map(p => {
+    const its = items.filter(i => i.paquete_id === p.id);
+    const filas = its.map(i => { const c = C[i.concepto]; if (!c) return ''; const x = cst(c, p.horas);
+      return `<tr><td style="${CS.td}">${csEsc(c.nombre)}${c.por_hora ? ` <small style="color:#6b7280">${p.horas} h</small>` : ''}</td><td style="${CS.td};text-align:right">${csM(Math.round(x.per))}</td><td style="${CS.td};text-align:right">${csM(Math.round(x.eq))}</td><td style="${CS.td};text-align:right">${csM(Math.round(x.ins))}</td><td style="${CS.td};text-align:right">${csM(x.pr)}</td><td style="${CS.td}"><a href="#" onclick="csDel('oferta_items',${i.id});return false" style="color:#f87171">×</a></td></tr>`; }).join('');
+    const bajo = p.precio < p.precio_sugerido;
+    return `<div style="border:1px solid ${p.destacado ? '#60a5fa' : '#2d3448'};border-radius:12px;padding:12px;margin:12px 0;background:#161b28">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><div><b style="font-size:1.1rem">${csEsc(p.nombre)} ${p.anio}</b>${p.destacado ? ' ⭐' : ''}<div style="font-size:.78rem;color:#9ca3af">${csEsc(p.lema || '')}</div></div>
+      <form onsubmit="event.preventDefault();csOfPrecio(${p.id},this)" style="display:flex;gap:6px;align-items:center;font-size:.8rem">Precio <input name="precio" type="number" value="${p.precio}" style="${CS.inp};width:100px"> Horas <input name="horas" type="number" step="0.5" value="${p.horas}" style="${CS.inp};width:60px"><button style="padding:5px 10px">Guardar</button></form></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+        ${card('Costo si pagas todo', csM(p.costo_total), `personal ${csM(p.costo_personal)} · equipo ${csM(p.costo_equipo)} · insumos ${csM(p.costo_insumos)}`)}
+        ${card(`Utilidad esperada (pagas ${p.pct_contratado}% del personal)`, `<span style="${col(p.utilidad_neta_esperada)}">${csM(p.utilidad_neta_esperada)}</span>`, `ya resta ${csM(p.fijo_por_evento)} de gasto fijo por evento`)}
+        ${card('Si lo cubres todo tú', `<span style="${col(p.utilidad_neta_cubriendo_tu)}">${csM(p.utilidad_neta_cubriendo_tu)}</span>`, 'tu trabajo cuenta como ganancia')}
+        ${card('Si contratas todo', `<span style="${col(p.utilidad_neta_contratando)}">${csM(p.utilidad_neta_contratando)}</span>`)}
+        ${card('Efectivo que te queda', csM(p.efectivo_que_te_queda), 'precio − pagos a personal − insumos (el equipo no es salida de dinero)')}
+        ${card('Precio sugerido', `<span style="color:${bajo ? '#fb923c' : '#34d399'}">${csM(p.precio_sugerido)}</span>`, `para dejar ${csM(p.meta_evento)} netos por evento`)}
+        ${card('Eventos al mes para cubrir negocio + casa', p.eventos_para_cubrir_mes ?? '—', `hoy haces ${b.eventos_mes ?? '?'} al mes`)}
+        ${card('Valor por separado', csM(p.valor_suelto), `el cliente ahorra ${csM(p.ahorro_cliente)}`)}
+        ${card('Ventas parecidas (último año)', p.hist_ventas, `utilidad prom. ${csM(p.hist_utilidad)}`)}
+      </div>
+      <table style="width:100%;border-collapse:collapse"><tr><th style="${CS.th}">Incluye</th><th style="${CS.th};text-align:right">Personal</th><th style="${CS.th};text-align:right">Equipo</th><th style="${CS.th};text-align:right">Insumos</th><th style="${CS.th};text-align:right">Precio suelto</th><th style="${CS.th}"></th></tr>${filas}</table>
+      <form onsubmit="event.preventDefault();csOfAddItem(${p.id},this)" style="margin-top:6px;font-size:.8rem">Agregar <select name="concepto" style="${CS.inp}">${con.map(c => `<option value="${c.slug}">${csEsc(c.nombre)}</option>`).join('')}</select> <button>Agregar</button></form>
+      <details style="margin-top:8px"><summary style="cursor:pointer;font-size:.8rem;color:#60a5fa">Mensaje de WhatsApp de este paquete</summary><textarea readonly style="${CS.inp};width:100%;height:190px;margin-top:6px">${csEsc(csOfMsg(p, its, C, P))}</textarea></details>
+    </div>`; }).join('');
+  const extras = con.filter(c => c.es_extra).map(c => { const cto = +c.c_personal + +c.c_equipo + +c.c_insumos, mg = c.precio_suelto - cto;
+    return `<tr><td style="${CS.td}">${csEsc(c.nombre)}</td><td style="${CS.td};text-align:right">${csM(Math.round(cto))}</td><td style="${CS.td}"><form onsubmit="event.preventDefault();csOfExtra('${c.slug}',this)" style="display:flex;gap:4px"><input name="p" type="number" value="${c.precio_suelto}" style="${CS.inp};width:90px"><button style="font-size:.75rem">✓</button></form></td><td style="${CS.td};text-align:right;${col(mg)}">${csM(Math.round(mg))}${cto ? ` (${Math.round(mg / c.precio_suelto * 100)}%)` : ''}</td></tr>`; }).join('');
+  return `<p style="font-size:.8rem;color:#9ca3af">Paquetes que ofreces, con el costo de cada cosa sacado de tus tarifas e insumos vigentes (pestaña "Costos e insumos") y el gasto fijo real de tus bancos. Cambia precios, horas o lo que incluye y todo se recalcula.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${card('Gasto del negocio al mes', csM(b.gasto_negocio_mes), 'promedio últimos 6 meses (bancos)')}${card('Gasto personal al mes', csM(b.gasto_personal_mes), 'promedio últimos 6 meses')}${card('Eventos al mes', b.eventos_mes, 'últimos 12 meses')}${card('Ticket promedio', csM(b.ticket_promedio), 'últimos 12 meses')}${card('Gasto fijo por evento', csM(b.fijo_por_evento), 'gasto negocio ÷ eventos')}</div>
+    <h3>Supuestos</h3><table style="border-collapse:collapse">${par.map(x => `<tr><td style="${CS.td}">${csEsc(x.etiqueta)}</td><td style="${CS.td}"><form onsubmit="event.preventDefault();csOfParam('${x.clave}',this)" style="display:flex;gap:4px"><input name="v" type="number" value="${x.valor}" style="${CS.inp};width:90px"><button style="font-size:.75rem">✓</button></form></td></tr>`).join('')}</table>
+    ${paqHtml}
+    <h3>Extras sueltos</h3><table style="border-collapse:collapse"><tr><th style="${CS.th}">Extra</th><th style="${CS.th};text-align:right">Te cuesta</th><th style="${CS.th}">Precio</th><th style="${CS.th};text-align:right">Ganas</th></tr>${extras}</table>`;
+}
+function csOfMsg(p, its, C, P) {
+  const em = { esencial: '🟢', clasico: '🔵', premium: '🟣' }[p.slug] || '⭐';
+  const l = its.map(i => C[i.concepto]).filter(c => c && c.slug !== 'traslado' && c.texto_cliente).map(c => '• ' + c.texto_cliente + (c.por_hora ? ` (hasta ${p.horas} horas)` : ''));
+  return `${em} *PAQUETE ${p.nombre.toUpperCase()} — ${csM(p.precio)}*${p.destacado ? ' ⭐ el más elegido' : ''}\n${p.lema || ''}\n\n${l.join('\n')}\n\n⏱️ Entrega en ${p.entrega_semanas} semanas\n💡 Por separado saldría en ${csM(p.valor_suelto)}\n📌 Apartas tu fecha con ${csM(P.ofAnticipo || 1500)}\n\n¿Te aparto la fecha? 😊`;
+}
+async function csOfPrecio(id, f) { const d = csData(f); await sbSend('PATCH', `/rest/v1/oferta_paquetes?id=eq.${id}`, { precio: +d.precio, horas: +d.horas }); csVer('of'); }
+async function csOfAddItem(id, f) { await csPost('oferta_items', { paquete_id: id, concepto: csData(f).concepto, orden: 50 }); csVer('of'); }
+async function csOfExtra(slug, f) { await sbSend('PATCH', `/rest/v1/oferta_conceptos?slug=eq.${slug}`, { precio_suelto: +csData(f).p }); csVer('of'); }
+async function csOfParam(k, f) { await csPost('costos_vigencia', { tipo: 'parametro', clave: k, valor: +csData(f).v, vigente_desde: csHoy(), fuente: 'estimado' }); csVer('of'); }
 // --- costos e insumos con vigencia
 async function csVig() {
   const [ins, par, vig] = await Promise.all([sbGet('/rest/v1/insumos?select=clave,nombre,categoria,unidad,costo,por_confirmar&order=categoria,clave'),
