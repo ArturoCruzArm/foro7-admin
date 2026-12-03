@@ -1,0 +1,2625 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin · Foro 7 Eventos</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23e74c3c'/><text x='16' y='22' text-anchor='middle' font-family='Arial' font-size='18' font-weight='bold' fill='white'>F7</text></svg>">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e1e4ed; min-height: 100vh; padding: 20px 12px; }
+  h1 { font-size: 1.3rem; font-weight: 600; color: #fff; margin-bottom: 4px; }
+  .subtitle { color: #6b7280; font-size: .82rem; margin-bottom: 20px; }
+  .stats-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+  .stat { background: #1e2030; border-radius: 10px; padding: 12px 18px; flex: 1; min-width: 120px; }
+  .stat .val { font-size: 1.5rem; font-weight: 700; }
+  .stat .lbl { font-size: .72rem; color: #9ca3af; margin-top: 2px; }
+  .stat.red .val { color: #f87171; } .stat.amber .val { color: #fbbf24; }
+  .stat.green .val { color: #34d399; } .stat.blue .val { color: #60a5fa; }
+  .stat.purple .val { color: #a78bfa; }
+
+  .section { margin-bottom: 32px; }
+  h2 { font-size: .92rem; color: #9ca3af; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #1e2030; display: flex; align-items: center; gap: 8px; }
+  .controls { margin-left: auto; display: flex; gap: 8px; }
+  input[type=search] { background: #1e2030; border: 1px solid #374151; color: #e1e4ed; padding: 4px 10px; border-radius: 6px; font-size: .78rem; width: 180px; }
+  input[type=search]::placeholder { color: #4b5563; }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+  th { text-align: left; padding: 7px 10px; color: #6b7280; font-weight: 500; border-bottom: 1px solid #1e2030; background: #0f1117; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid #161826; vertical-align: middle; }
+  tr:hover td { background: #13151f; }
+  .th-center, .td-center { text-align: center; }
+
+  /* Page visit cells */
+  .pv { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 44px; }
+  .pv-count { font-size: .85rem; font-weight: 600; }
+  .pv-count.zero { color: #374151; }
+  .pv-count.low { color: #6b7280; }
+  .pv-count.mid { color: #fbbf24; }
+  .pv-count.high { color: #34d399; }
+  .pv-link { font-size: .65rem; color: #4b5563; text-decoration: none; }
+  .pv-link:hover { color: #818cf8; }
+  .pv-none { color: #1f2937; font-size: .7rem; }
+
+  /* Selection pills */
+  .sel-bar { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .sel-pill { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 10px; font-size: .7rem; font-weight: 600; }
+  .sel-pill.imp { background: #1e3a5f; color: #93c5fd; }
+  .sel-pill.inv { background: #14532d; color: #86efac; }
+  .sel-pill.amp { background: #4a1d96; color: #c4b5fd; }
+  .sel-pill.desc { background: #7f1d1d; color: #fca5a5; }
+  .sel-pill.total { background: #1e2030; color: #9ca3af; }
+  .sel-zero { color: #374151; font-size: .75rem; }
+
+  /* Status badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .7rem; font-weight: 600; white-space: nowrap; }
+  .badge.rojo   { background: #7f1d1d; color: #fca5a5; }
+  .badge.verde  { background: #064e3b; color: #6ee7b7; }
+  .badge.gris   { background: #1f2937; color: #9ca3af; }
+  .badge.amber  { background: #78350f; color: #fcd34d; }
+  .badge.azul   { background: #1e3a5f; color: #93c5fd; }
+  .badge.purple { background: #3b0764; color: #d8b4fe; }
+
+  /* Event name cell */
+  .ev-name { font-weight: 500; color: #e1e4ed; }
+  .ev-domain { font-size: .7rem; color: #818cf8; text-decoration: none; }
+  .ev-domain:hover { text-decoration: underline; }
+  .ev-slug { font-size: .68rem; color: #4b5563; font-family: monospace; }
+
+  #refresh-btn { background: #1e2030; border: 1px solid #374151; color: #9ca3af; padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: .78rem; }
+  #refresh-btn:hover { background: #262840; color: #e1e4ed; }
+
+  .loading-row td { color: #4b5563; font-style: italic; text-align: center; padding: 20px; }
+  .fdisk-fecha { color: #fbbf24; font-size: .78rem; font-family: monospace; }
+  .tag { font-size: .68rem; background: #1e2030; padding: 1px 5px; border-radius: 3px; color: #6b7280; }
+
+  /* ── Tabs ── */
+  .tab-bar { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid #1e2030; padding-bottom: 0; }
+  .tab-btn { background: transparent; border: none; color: #6b7280; padding: 10px 20px; font-size: .88rem; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all .2s; }
+  .tab-btn:hover { color: #e1e4ed; }
+  .tab-btn.active { color: #60a5fa; border-bottom-color: #60a5fa; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Entregas tab ── */
+  .entrega-stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .entrega-stat { background: #1e2030; border-radius: 10px; padding: 12px 18px; flex: 1; min-width: 130px; }
+  .entrega-stat .val { font-size: 1.4rem; font-weight: 700; }
+  .entrega-stat .lbl { font-size: .72rem; color: #9ca3af; margin-top: 2px; }
+  .toggle-entrega { width: 44px; height: 24px; border-radius: 12px; border: none; cursor: pointer; position: relative; transition: background .2s; }
+  .toggle-entrega.off { background: #374151; }
+  .toggle-entrega.on  { background: #059669; }
+  .toggle-entrega::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition: transform .2s; }
+  .toggle-entrega.on::after { transform: translateX(20px); }
+  .cost-input { background: #1e2030; border: 1px solid #374151; color: #e1e4ed; padding: 4px 6px; border-radius: 4px; font-size: .78rem; width: 56px; text-align: right; }
+  .cost-input:focus { border-color: #60a5fa; outline: none; }
+  .pkg-select { background: #1e2030; border: 1px solid #374151; color: #e1e4ed; padding: 4px 6px; border-radius: 4px; font-size: .75rem; }
+  .costo-total { font-weight: 700; font-size: .9rem; color: #fbbf24; }
+  .row-entregado td { opacity: .45; }
+  .notas-input { background: #1e2030; border: 1px solid #374151; color: #e1e4ed; padding: 4px 8px; border-radius: 4px; font-size: .75rem; width: 100%; min-width: 100px; }
+  .notas-input:focus { border-color: #60a5fa; outline: none; }
+
+  /* ── Toast / Realtime banner ── */
+  .toast-container { position: fixed; top: 12px; right: 12px; z-index: 999; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
+  .toast { padding: 10px 16px; border-radius: 8px; font-size: .78rem; color: #e1e4ed; animation: toastIn .3s ease-out; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+  .toast.info { background: #1e3a5f; border: 1px solid #2d4a6e; }
+  .toast.success { background: #064e3b; border: 1px solid #0f766e; }
+  .toast.warn { background: #78350f; border: 1px solid #92400e; }
+  .toast .toast-close { background: none; border: none; color: #6b7280; cursor: pointer; font-size: 1rem; margin-left: auto; padding: 0 4px; }
+  .toast .toast-close:hover { color: #e1e4ed; }
+  .toast[style*="cursor"] span { text-decoration: underline; text-decoration-style: dotted; }
+  .toast b { color: #93c5fd; font-weight: 600; }
+  @keyframes toastIn { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:translateX(0); } }
+  .rt-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-left: 6px; }
+  .rt-dot.connected { background: #34d399; animation: pulse 2s infinite; }
+  .rt-dot.disconnected { background: #f87171; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+
+  /* ── Inventario ── */
+  .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .inv-card { background: #1e2030; border-radius: 10px; padding: 16px; border-left: 3px solid #374151; }
+  .inv-card h3 { font-size: .88rem; color: #e1e4ed; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .inv-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #161826; }
+  .inv-item:last-child { border-bottom: none; }
+  .inv-label { font-size: .8rem; color: #9ca3af; }
+  .inv-label small { color: #4b5563; }
+  .inv-qty { display: flex; align-items: center; gap: 6px; }
+  .inv-qty-btn { width: 26px; height: 26px; border-radius: 6px; border: 1px solid #374151; background: #0f1117; color: #e1e4ed; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .inv-qty-btn:hover { background: #262840; border-color: #60a5fa; }
+  .inv-qty-val { font-size: .95rem; font-weight: 700; min-width: 28px; text-align: center; }
+  .inv-qty-val.zero { color: #f87171; }
+  .inv-qty-val.low { color: #fbbf24; }
+  .inv-qty-val.ok { color: #34d399; }
+  .inv-alert { background: #7f1d1d; border: 1px solid #991b1b; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: .8rem; color: #fca5a5; }
+  .inv-note { background: #1e2030; border: 1px solid #374151; color: #e1e4ed; padding: 6px 10px; border-radius: 6px; font-size: .78rem; width: 100%; margin-top: 8px; resize: vertical; min-height: 32px; }
+  .inv-note:focus { border-color: #60a5fa; outline: none; }
+
+  /* ── Sub-tabs dashboard ── */
+  .subtab-bar { display: flex; gap: 4px; margin-bottom: 14px; }
+  .subtab-btn { background: #1e2030; border: 1px solid #374151; color: #6b7280; padding: 5px 14px; font-size: .78rem; font-weight: 600; cursor: pointer; border-radius: 6px; transition: all .2s; }
+  .subtab-btn:hover { color: #e1e4ed; border-color: #4b5563; }
+  .subtab-btn.active { background: #1e3a5f; color: #93c5fd; border-color: #2d4a6e; }
+
+  /* ── Pagos tab ── */
+  .pagos-summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .pagos-summary .stat { min-width: 160px; }
+  .pago-alert-row td { background: #2d1111 !important; }
+  .abono-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .abono-form input, .abono-form select { background: #1e2030; border: 1px solid #374151; color: #e1e4ed; padding: 4px 8px; border-radius: 4px; font-size: .75rem; }
+  .abono-form button { background: #059669; border: none; color: #fff; padding: 4px 10px; border-radius: 4px; font-size: .75rem; cursor: pointer; }
+  .abono-form button:hover { background: #10b981; }
+  .abono-list { font-size: .68rem; color: #6b7280; margin-top: 4px; }
+
+  /* ── Calendario tab ── */
+  .cal-nav { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .cal-nav button { background: #1e2030; border: 1px solid #374151; color: #e1e4ed; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: .9rem; }
+  .cal-nav button:hover { background: #262840; }
+  .cal-nav h3 { font-size: 1.1rem; color: #e1e4ed; margin: 0; min-width: 180px; text-align: center; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .cal-header { background: #1e2030; padding: 8px 4px; text-align: center; font-size: .75rem; color: #6b7280; font-weight: 600; }
+  .cal-cell { background: #161826; min-height: 80px; padding: 4px 6px; position: relative; border-radius: 4px; }
+  .cal-cell.other-month { opacity: .3; }
+  .cal-cell.today { border: 2px solid #60a5fa; }
+  .cal-day { font-size: .75rem; color: #6b7280; font-weight: 600; margin-bottom: 4px; }
+  .cal-event { font-size: .65rem; padding: 2px 5px; border-radius: 3px; margin-bottom: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-event:hover { filter: brightness(1.3); }
+  .cal-event.xv { background: #3b0764; color: #d8b4fe; }
+  .cal-event.boda { background: #831843; color: #f9a8d4; }
+  .cal-event.grad { background: #1e3a5f; color: #93c5fd; }
+  .cal-event.otro { background: #1f2937; color: #9ca3af; }
+  .cal-conflict { font-size: .6rem; color: #f87171; font-weight: 700; position: absolute; top: 3px; right: 5px; }
+
+  /* ── Pipeline tab ── */
+  .pipeline-wrap { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; }
+  .pipeline-col { background: #161826; border-radius: 10px; min-width: 220px; flex: 1; padding: 10px; }
+  .pipeline-col h4 { font-size: .78rem; color: #6b7280; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #1e2030; display: flex; justify-content: space-between; }
+  .pipeline-col h4 .count { background: #1e2030; padding: 1px 8px; border-radius: 10px; font-size: .7rem; }
+  .pipeline-card { background: #1e2030; border-radius: 8px; padding: 10px; margin-bottom: 8px; border-left: 3px solid #374151; }
+  .pipeline-card .pc-name { font-size: .8rem; font-weight: 600; color: #e1e4ed; margin-bottom: 4px; }
+  .pipeline-card .pc-fecha { font-size: .7rem; color: #6b7280; }
+  .pipeline-card .pc-days { font-size: .7rem; font-weight: 600; margin-top: 4px; }
+  .pipeline-card .pc-days.warn { color: #f87171; }
+  .pipeline-card .pc-days.ok { color: #6b7280; }
+  .pipeline-card select { background: #0f1117; border: 1px solid #374151; color: #e1e4ed; padding: 3px 6px; border-radius: 4px; font-size: .7rem; width: 100%; margin-top: 6px; }
+  .pipeline-checklist { background: #1e2030; border-radius: 8px; padding: 12px; margin-top: 16px; }
+  .pipeline-checklist h4 { font-size: .82rem; color: #fbbf24; margin-bottom: 8px; border: none; padding: 0; }
+  .checklist-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: .78rem; color: #9ca3af; }
+  .checklist-item input[type=checkbox] { accent-color: #059669; width: 16px; height: 16px; }
+  .checklist-item.done { color: #4b5563; text-decoration: line-through; }
+
+  /* ── Clientes tab ── */
+  .wa-btn { display: inline-flex; align-items: center; gap: 4px; background: #14532d; border: 1px solid #166534; color: #4ade80; padding: 3px 10px; border-radius: 5px; font-size: .72rem; text-decoration: none; cursor: pointer; }
+  .wa-btn:hover { background: #166534; }
+  .tpl-section { background: #1e2030; border-radius: 10px; padding: 16px; margin-top: 20px; }
+  .tpl-section h3 { font-size: .88rem; color: #e1e4ed; margin-bottom: 12px; }
+  .tpl-card { background: #161826; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; }
+  .tpl-card .tpl-name { font-size: .8rem; font-weight: 600; color: #60a5fa; margin-bottom: 4px; }
+  .tpl-card .tpl-body { font-size: .75rem; color: #6b7280; margin-bottom: 6px; white-space: pre-line; }
+  .tpl-card select { background: #0f1117; border: 1px solid #374151; color: #e1e4ed; padding: 3px 6px; border-radius: 4px; font-size: .72rem; margin-right: 6px; }
+  .tpl-card .wa-btn { margin-top: 4px; }
+  .client-note { background: #1e2030; border: 1px solid #374151; color: #e1e4ed; padding: 4px 8px; border-radius: 4px; font-size: .75rem; width: 100%; min-width: 80px; }
+  .client-note:focus { border-color: #60a5fa; outline: none; }
+
+  /* ── Metricas tab ── */
+  .metricas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 20px; }
+  .metrica-card { background: #1e2030; border-radius: 10px; padding: 16px; }
+  .metrica-card h3 { font-size: .88rem; color: #e1e4ed; margin-bottom: 14px; }
+  .bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding-top: 10px; }
+  .bar-col { display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 24px; }
+  .bar-fill { width: 100%; border-radius: 3px 3px 0 0; transition: height .3s; min-height: 2px; }
+  .bar-label { font-size: .6rem; color: #6b7280; margin-top: 4px; text-align: center; }
+  .bar-value { font-size: .6rem; color: #9ca3af; margin-bottom: 2px; }
+  .comparison-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .comparison-row .label { font-size: .75rem; color: #9ca3af; min-width: 120px; }
+  .comparison-row .bar-bg { flex: 1; background: #161826; border-radius: 4px; height: 20px; position: relative; overflow: hidden; }
+  .comparison-row .bar-fg { height: 100%; border-radius: 4px; position: absolute; left: 0; top: 0; }
+  .comparison-row .bar-text { position: absolute; right: 6px; top: 2px; font-size: .68rem; color: #e1e4ed; font-weight: 600; }
+  .gauge-wrap { display: flex; align-items: center; gap: 20px; justify-content: center; padding: 20px 0; }
+  .gauge-item { text-align: center; }
+  .gauge-item .g-val { font-size: 1.6rem; font-weight: 700; }
+  .gauge-item .g-lbl { font-size: .72rem; color: #6b7280; }
+  .sparkline { display: flex; align-items: flex-end; gap: 1px; height: 60px; }
+  .sparkline .spark-bar { flex: 1; background: #60a5fa; border-radius: 2px 2px 0 0; min-width: 3px; min-height: 1px; }
+
+  /* ── Dashboard progress bar ── */
+  .sel-progress { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+  .sel-progress-bar { width: 60px; height: 6px; background: #1e2030; border-radius: 3px; overflow: hidden; }
+  .sel-progress-fill { height: 100%; border-radius: 3px; }
+  .sel-progress-text { font-size: .6rem; color: #6b7280; }
+  .days-counter { font-size: .68rem; margin-top: 2px; }
+  .days-counter.warn { color: #f87171; font-weight: 600; }
+  .days-counter.normal { color: #4b5563; }
+  .pago-badge { display: inline-block; background: #7f1d1d; color: #fca5a5; font-size: .6rem; padding: 1px 6px; border-radius: 8px; font-weight: 600; margin-top: 2px; }
+</style>
+</head>
+<body>
+<!-- ── Acceso: sesión real (Supabase Auth) + PIN de bloqueo rápido ── -->
+<div id="acceso" style="position:fixed;inset:0;z-index:9999;background:#0f1117;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif">
+  <div style="background:#1a1d27;border:1px solid #2d3343;border-radius:14px;padding:24px;width:min(340px,92vw);color:#e1e4ed">
+    <h2 style="margin:0 0 4px">Foro 7 · Admin</h2>
+    <p id="acc-msg" style="font-size:.85rem;color:#9ca3af;margin:0 0 14px">Inicia sesión</p>
+    <div id="acc-login">
+      <input id="acc-email" type="email" placeholder="Correo" autocomplete="username" style="width:100%;margin-bottom:8px;padding:10px;border-radius:8px;border:1px solid #2d3343;background:#0f1117;color:#e1e4ed;box-sizing:border-box">
+      <input id="acc-pass" type="password" placeholder="Contraseña" autocomplete="current-password" style="width:100%;margin-bottom:10px;padding:10px;border-radius:8px;border:1px solid #2d3343;background:#0f1117;color:#e1e4ed;box-sizing:border-box">
+      <button onclick="accEntrar()" style="width:100%;padding:10px;border-radius:8px;border:0;background:#e74c3c;color:#fff;font-weight:700">Entrar</button>
+      <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:.78rem">
+        <a href="#" onclick="accCrear();return false" style="color:#93c5fd">Crear mi acceso (primera vez)</a>
+        <a href="#" onclick="accOlvide();return false" style="color:#93c5fd">Olvidé mi contraseña</a>
+      </div>
+    </div>
+    <div id="acc-pin" style="display:none">
+      <input id="acc-pin-in" type="password" inputmode="numeric" placeholder="PIN" style="width:100%;margin-bottom:10px;padding:10px;border-radius:8px;border:1px solid #2d3343;background:#0f1117;color:#e1e4ed;font-size:1.3rem;text-align:center;letter-spacing:.4em;box-sizing:border-box" onkeydown="if(event.key==='Enter')accPin()">
+      <button onclick="accPin()" style="width:100%;padding:10px;border-radius:8px;border:0;background:#e74c3c;color:#fff;font-weight:700">Desbloquear</button>
+      <a href="#" onclick="accSalir();return false" style="display:block;margin-top:10px;font-size:.78rem;color:#93c5fd">Cerrar sesión</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+<h1>Foro 7 · Panel de Eventos <button id="refresh-btn" onclick="loadAll()" style="float:right">↺ Actualizar</button> <span class="rt-dot disconnected" id="rt-dot" title="Realtime desconectado"></span></h1>
+<p class="subtitle" id="last-update">Cargando datos…</p>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('dashboard')">Dashboard</button>
+  <button class="tab-btn" onclick="switchTab('entregas')">Entregas y Costos</button>
+  <button class="tab-btn" onclick="switchTab('pagos')">Pagos</button>
+  <button class="tab-btn" onclick="switchTab('calendario')">Calendario</button>
+  <button class="tab-btn" onclick="switchTab('pipeline')">Pipeline</button>
+  <button class="tab-btn" onclick="switchTab('clientes')">Clientes</button>
+  <button class="tab-btn" onclick="switchTab('metricas')">Metricas</button>
+  <button class="tab-btn" onclick="switchTab('inventario')">Inventario</button>
+</div>
+
+<div id="tab-dashboard" class="tab-panel active">
+
+<div class="stats-bar">
+  <div class="stat blue">  <div class="val" id="s-total">—</div><div class="lbl">Proyectos activos</div></div>
+  <div class="stat red">   <div class="val" id="s-noent">—</div><div class="lbl">Sin seleccionar</div></div>
+  <div class="stat amber"> <div class="val" id="s-partial">—</div><div class="lbl">En selección</div></div>
+  <div class="stat green"> <div class="val" id="s-delivered">—</div><div class="lbl">Selección completa</div></div>
+  <div class="stat purple"><div class="val" id="s-visits">—</div><div class="lbl">Visitas eventos</div></div>
+  <div class="stat purple"><div class="val" id="s-sites">—</div><div class="lbl">Visitas sitios Foro 7</div></div>
+  <div class="stat green"> <div class="val" id="s-rsvp-total">—</div><div class="lbl">Invitados RSVP</div></div>
+  <div class="stat green"> <div class="val" id="s-rsvp-conf">—</div><div class="lbl">Confirmados</div></div>
+</div>
+
+<!-- ── Tabla principal de eventos ── -->
+<div class="section">
+  <h2>
+    Eventos · Visitas por página &amp; selecciones
+    <div class="controls">
+      <input type="search" id="search-box" placeholder="Buscar evento…" oninput="filterTable()">
+    </div>
+  </h2>
+  <div class="subtab-bar">
+    <button class="subtab-btn active" id="st-futuros" onclick="filterDashboard('futuros')">🔜 Futuros</button>
+    <button class="subtab-btn" id="st-pasados" onclick="filterDashboard('pasados')">📁 Pasados</button>
+    <button class="subtab-btn" id="st-todos" onclick="filterDashboard('todos')">Todos</button>
+  </div>
+  <div class="tbl-wrap">
+  <table id="tbl-main">
+    <thead>
+      <tr>
+        <th style="min-width:170px">Evento</th>
+        <th class="th-center" title="Visitas página index">🏠 Inicio</th>
+        <th class="th-center" title="Visitas página selector">🖼 Selector</th>
+        <th class="th-center" title="Visitas página contrato">📄 Contrato</th>
+        <th class="th-center" title="Visitas página logística">📋 Logística</th>
+        <th class="th-center" title="Visitas páginas datos/preparativos">📝 Datos</th>
+        <th class="th-center" title="Visitas página invitados">👥 Invitados</th>
+        <th style="min-width:140px">Selecciones</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-main-body">
+      <tr class="loading-row"><td colspan="9">Cargando datos de Supabase…</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<!-- ── RSVP por evento ── -->
+<div class="section">
+  <h2>RSVP · Invitados por evento
+    <div class="controls">
+      <button onclick="filterRsvp('future')" id="btn-rsvp-future" style="padding:3px 10px;font-size:.75rem;border-radius:5px;cursor:pointer;background:#14351f;border:1px solid #1a5c30;color:#4ade80;">🔜 Solo futuros</button>
+      <button onclick="filterRsvp('all')" id="btn-rsvp-all" style="padding:3px 10px;font-size:.75rem;border-radius:5px;cursor:pointer;background:#1e2030;border:1px solid #374151;color:#9ca3af;">Todos</button>
+    </div>
+  </h2>
+  <div class="tbl-wrap">
+  <table id="tbl-rsvp">
+    <thead>
+      <tr>
+        <th style="min-width:170px">Evento</th>
+        <th class="th-center" title="Total invitados registrados">👥 Total</th>
+        <th class="th-center" title="Pendientes de respuesta">⏳ Pendientes</th>
+        <th class="th-center" title="Vieron la invitación">👁 Vistas</th>
+        <th class="th-center" title="Confirmaron asistencia">✅ Confirmados</th>
+        <th class="th-center" title="Declinaron">❌ Declinaron</th>
+        <th class="th-center" title="Pases asignados">🎟 Asignados</th>
+        <th class="th-center" title="Pases confirmados">🎟 Confirmados</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-rsvp-body">
+      <tr class="loading-row"><td colspan="8">Cargando…</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<!-- ── Sitios Foro 7 ── -->
+<div class="section">
+  <h2>Sitios Foro 7 · Visitas por página</h2>
+  <div class="tbl-wrap">
+  <table id="tbl-sites">
+    <thead>
+      <tr>
+        <th style="min-width:180px">Sitio</th>
+        <th class="th-center">🏠 Inicio</th>
+        <th class="th-center">💍 Bodas</th>
+        <th class="th-center">🎉 Eventos</th>
+        <th class="th-center">👑 XV Años</th>
+        <th class="th-center">🏢 Empresas</th>
+        <th class="th-center">📱 Redes</th>
+        <th class="th-center">🎨 Otros</th>
+        <th class="th-center">Total</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-sites-body">
+      <tr class="loading-row"><td colspan="9">Cargando…</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<!-- ── F:\ mapping ── -->
+<div class="section">
+  <h2>Fotos en F:\ → Proyectos</h2>
+  <div class="tbl-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha F:\</th><th>Proyecto</th><th>Slug</th>
+        <th class="th-center">Fotos F:\</th>
+        <th class="th-center">Sels</th>
+        <th class="th-center">Visitas</th>
+        <th>Estado</th><th>Nota</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-fdisk-body">
+      <tr class="loading-row"><td colspan="8">Cargando…</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+</div><!-- /tab-dashboard -->
+
+<!-- ═══════════════ TAB: ENTREGAS Y COSTOS ═══════════════ -->
+<div id="tab-entregas" class="tab-panel">
+
+<div class="entrega-stats">
+  <div class="entrega-stat" style="border-left:3px solid #f87171"><div class="val" id="e-pendientes">—</div><div class="lbl">Pendientes de entrega</div></div>
+  <div class="entrega-stat" style="border-left:3px solid #34d399"><div class="val" id="e-entregados">—</div><div class="lbl">Entregados</div></div>
+  <div class="entrega-stat" style="border-left:3px solid #fbbf24"><div class="val" id="e-costo-total">—</div><div class="lbl">Costo total pendiente</div></div>
+  <div class="entrega-stat" style="border-left:3px solid #60a5fa"><div class="val" id="e-fotos-total">—</div><div class="lbl">Fotos por imprimir</div></div>
+</div>
+
+<!-- Config rápida -->
+<div style="background:#1e2030;border-radius:10px;padding:14px 18px;margin-bottom:20px;">
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+    <span style="color:#93c5fd;font-size:.82rem;font-weight:600;">🖨 Impresiones (5x7):</span>
+    <label style="font-size:.78rem;color:#6b7280;">Precio $<input type="number" class="cost-input" id="cfg-precio-imp" value="4.30" step="0.1" onchange="recalcEntregas()"></label>
+  </div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+    <span style="color:#c4b5fd;font-size:.82rem;font-weight:600;">🖼 Ampliaciones:</span>
+    <span style="font-size:.72rem;color:#4b5563;">Costo por tamaño según contrato (textura + marco) · XV: día del evento · Bodas: con impresiones</span>
+  </div>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;border-top:1px solid #374151;padding-top:10px;">
+    <span style="color:#fbbf24;font-size:.82rem;font-weight:600;">📦 Extras (según contrato):</span>
+    <label style="font-size:.78rem;color:#6b7280;">USB $<input type="number" class="cost-input" id="cfg-precio-usb" value="80.00" step="1" onchange="recalcEntregas()"></label>
+    <label style="font-size:.78rem;color:#6b7280;">Caja USB (impresa) $<input type="number" class="cost-input" id="cfg-precio-caja-usb" value="145.00" step="1" onchange="recalcEntregas()"></label>
+    <label style="font-size:.78rem;color:#6b7280;">Caja Fotos (impresa) $<input type="number" class="cost-input" id="cfg-precio-caja-fotos-imp" value="220.00" step="1" onchange="recalcEntregas()"></label>
+    <label style="font-size:.78rem;color:#6b7280;">Caja Fotos (madera) $<input type="number" class="cost-input" id="cfg-precio-caja-fotos-mad" value="280.00" step="1" onchange="recalcEntregas()"></label>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Entregas · Estado y costos estimados
+    <div class="controls">
+      <button onclick="filterEntregas('pendientes')" id="btn-e-pend" style="padding:3px 10px;font-size:.75rem;border-radius:5px;cursor:pointer;background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;">Pendientes</button>
+      <button onclick="filterEntregas('entregados')" id="btn-e-ent" style="padding:3px 10px;font-size:.75rem;border-radius:5px;cursor:pointer;background:#1e2030;border:1px solid #374151;color:#9ca3af;">Entregados</button>
+      <button onclick="filterEntregas('todos')" id="btn-e-all" style="padding:3px 10px;font-size:.75rem;border-radius:5px;cursor:pointer;background:#1e2030;border:1px solid #374151;color:#9ca3af;">Todos</button>
+    </div>
+  </h2>
+  <div class="tbl-wrap">
+  <table id="tbl-entregas">
+    <thead>
+      <tr>
+        <th style="min-width:160px">Evento</th>
+        <th class="th-center">Fecha</th>
+        <th style="min-width:180px">Entregables (contrato)</th>
+        <th class="th-center" title="Fotos seleccionadas como impresión">🖨 Sels.</th>
+        <th class="th-center" title="Costo impresiones 5x7">💲 Fotos</th>
+        <th class="th-center" title="Costo ampliación">💲 Amp.</th>
+        <th class="th-center" title="Costo extras (USB, cajas)">📦 Extras</th>
+        <th class="th-center" title="Costo total del evento">💲 Total</th>
+        <th style="min-width:100px">Notas</th>
+        <th class="th-center" title="Marcar como entregado">Entregado</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-entregas-body">
+      <tr class="loading-row"><td colspan="10">Cargando datos…</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<!-- Desglose de costos por proveedor -->
+<div class="section">
+  <h2>Referencia rápida · Precios Fotozone (Químico)</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;">
+    <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">4x6</span><br><span style="color:#4ade80;font-weight:600;">$3.70</span></div>
+    <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">5x7</span><br><span style="color:#4ade80;font-weight:600;">$4.30</span></div>
+    <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">6x8</span><br><span style="color:#4ade80;font-weight:600;">$5.80</span></div>
+    <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">8x10</span><br><span style="color:#4ade80;font-weight:600;">$18.15</span></div>
+    <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">8x12</span><br><span style="color:#4ade80;font-weight:600;">$21.80</span></div>
+    <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">11x14</span><br><span style="color:#4ade80;font-weight:600;">$36.00</span></div>
+    <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">16x20</span><br><span style="color:#4ade80;font-weight:600;">$92.00</span></div>
+    <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">20x30</span><br><span style="color:#4ade80;font-weight:600;">$172.50</span></div>
+  </div>
+  <details style="margin-top:12px;">
+    <summary style="color:#6b7280;font-size:.78rem;cursor:pointer;">Ver más precios (foamboard, books, cajas…)</summary>
+    <div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;">
+      <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">Foamboard 8x10</span><br><span style="color:#fbbf24;font-weight:600;">$55.00</span></div>
+      <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">Foamboard 16x20</span><br><span style="color:#fbbf24;font-weight:600;">$235.00</span></div>
+      <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">Book Small 8x12</span><br><span style="color:#a78bfa;font-weight:600;">$533.00</span></div>
+      <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">Book Medium 10x13</span><br><span style="color:#a78bfa;font-weight:600;">$777.00</span></div>
+      <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">Book Large 10x20</span><br><span style="color:#a78bfa;font-weight:600;">$1,129.00</span></div>
+      <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">Caja DVD Clasico</span><br><span style="color:#a78bfa;font-weight:600;">$167.00</span></div>
+      <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">Caja USB</span><br><span style="color:#a78bfa;font-weight:600;">$145.00</span></div>
+      <div style="background:#1e2030;padding:8px 12px;border-radius:6px;"><span style="color:#6b7280;font-size:.72rem;">Eurobook 8x10</span><br><span style="color:#a78bfa;font-weight:600;">$1,050.00</span></div>
+    </div>
+  </details>
+</div>
+
+</div><!-- /tab-entregas -->
+
+<!-- ═══════════════ TAB: PAGOS ═══════════════ -->
+<div id="tab-pagos" class="tab-panel">
+<div class="pagos-summary stats-bar">
+  <div class="stat green"><div class="val" id="p-cobrado">—</div><div class="lbl">Total cobrado</div></div>
+  <div class="stat red"><div class="val" id="p-pendiente">—</div><div class="lbl">Total pendiente</div></div>
+  <div class="stat amber"><div class="val" id="p-proximos">—</div><div class="lbl">Proximos a vencer (7 dias)</div></div>
+</div>
+<div class="section">
+  <h2>Pagos por evento</h2>
+  <div class="tbl-wrap">
+  <div style="display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap">
+    <input id="pagos-buscar" placeholder="Buscar evento…" oninput="renderPagos()" style="padding:6px 10px;border-radius:6px;border:1px solid #2d3343;background:#151922;color:#e1e4ed">
+    <label style="font-size:.85rem;color:#9ca3af"><input type="checkbox" id="pagos-solo-pend" onchange="renderPagos()"> Solo con saldo</label>
+    <button class="wa-btn" onclick="nuevoContrato()" style="background:#14532d;border-color:#166534;color:#86efac;">+ Nuevo contrato</button>
+    <span style="font-size:.75rem;color:#6b7280">Todo se guarda en la base de datos (contrato_pagos)</span>
+  </div>
+  <table id="tbl-pagos">
+    <thead>
+      <tr>
+        <th style="min-width:160px">Evento</th>
+        <th class="th-center">Fecha evento</th>
+        <th class="th-center">Total</th>
+        <th class="th-center" colspan="2">Pagos (anticipo y abonos)</th>
+        <th class="th-center">Saldo</th>
+        <th class="th-center">Fecha limite</th>
+        <th style="min-width:180px">Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-pagos-body">
+      <tr class="loading-row"><td colspan="8">Cargando datos...</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</div><!-- /tab-pagos -->
+
+<!-- ═══════════════ TAB: CALENDARIO ═══════════════ -->
+<div id="tab-calendario" class="tab-panel">
+<div class="cal-nav">
+  <button onclick="calNav(-1)">&larr; Anterior</button>
+  <h3 id="cal-title">—</h3>
+  <button onclick="calNav(1)">Siguiente &rarr;</button>
+  <button onclick="calNav(0)" style="font-size:.75rem;">Hoy</button>
+</div>
+<div class="cal-grid" id="cal-grid"></div>
+</div><!-- /tab-calendario -->
+
+<!-- ═══════════════ TAB: PIPELINE ═══════════════ -->
+<div id="tab-pipeline" class="tab-panel">
+<div class="pipeline-wrap" id="pipeline-wrap"></div>
+<div id="pipeline-checklists"></div>
+</div><!-- /tab-pipeline -->
+
+<!-- ═══════════════ TAB: CLIENTES ═══════════════ -->
+<div id="tab-clientes" class="tab-panel">
+<div class="section">
+  <h2>Directorio de clientes
+    <div class="controls">
+      <input type="search" id="clientes-search" placeholder="Buscar cliente..." oninput="filterClientes()">
+    </div>
+  </h2>
+  <div class="tbl-wrap">
+  <table id="tbl-clientes">
+    <thead>
+      <tr>
+        <th style="min-width:140px">Cliente</th>
+        <th>Telefono</th>
+        <th style="min-width:140px">Evento</th>
+        <th class="th-center">Fecha</th>
+        <th class="th-center">Tipo</th>
+        <th class="th-center">Saldo</th>
+        <th>Contacto</th>
+        <th style="min-width:100px">Notas</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-clientes-body">
+      <tr class="loading-row"><td colspan="8">Cargando datos...</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+<!-- WhatsApp Templates -->
+<div class="tpl-section" id="tpl-section">
+  <h3>Plantillas WhatsApp</h3>
+  <div id="tpl-cards"></div>
+</div>
+</div><!-- /tab-clientes -->
+
+<!-- ═══════════════ TAB: METRICAS ═══════════════ -->
+<div id="tab-metricas" class="tab-panel">
+<div class="metricas-grid" id="metricas-grid"></div>
+</div><!-- /tab-metricas -->
+
+<!-- ═══════════════ TAB: INVENTARIO ═══════════════ -->
+<div id="tab-inventario" class="tab-panel">
+
+<div id="inv-alerts"></div>
+
+<div class="inv-grid">
+
+  <!-- MARCOS -->
+  <div class="inv-card" style="border-left-color:#a78bfa;">
+    <h3>🖼 Marcos</h3>
+    <div class="inv-item">
+      <span class="inv-label">11x14"</span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('marco_11x14',-1)">−</button>
+        <span class="inv-qty-val" id="inv-marco_11x14">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('marco_11x14',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">20x24" <small>(50x60 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('marco_20x24',-1)">−</button>
+        <span class="inv-qty-val" id="inv-marco_20x24">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('marco_20x24',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">24x32" <small>(60x80 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('marco_24x32',-1)">−</button>
+        <span class="inv-qty-val" id="inv-marco_24x32">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('marco_24x32',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">16x20" <small>(40x50 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('marco_16x20',-1)">−</button>
+        <span class="inv-qty-val" id="inv-marco_16x20">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('marco_16x20',1)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOAMBOARD / MASONITE (respaldos) -->
+  <div class="inv-card" style="border-left-color:#fbbf24;">
+    <h3>🪵 Foamboard / Masonite <small style="color:#4b5563;font-weight:400;">(respaldo de marco)</small></h3>
+    <div class="inv-item">
+      <span class="inv-label">11x14"</span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('foam_11x14',-1)">−</button>
+        <span class="inv-qty-val" id="inv-foam_11x14">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('foam_11x14',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">20x24" <small>(50x60 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('foam_20x24',-1)">−</button>
+        <span class="inv-qty-val" id="inv-foam_20x24">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('foam_20x24',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">24x32" <small>(60x80 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('foam_24x32',-1)">−</button>
+        <span class="inv-qty-val" id="inv-foam_24x32">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('foam_24x32',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">16x20" <small>(40x50 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('foam_16x20',-1)">−</button>
+        <span class="inv-qty-val" id="inv-foam_16x20">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('foam_16x20',1)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADHERENTE DOBLE CARA -->
+  <div class="inv-card" style="border-left-color:#60a5fa;">
+    <h3>📋 Pliego adherente doble cara</h3>
+    <div class="inv-item">
+      <span class="inv-label">11x14"</span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('adh_11x14',-1)">−</button>
+        <span class="inv-qty-val" id="inv-adh_11x14">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('adh_11x14',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">20x24" <small>(50x60 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('adh_20x24',-1)">−</button>
+        <span class="inv-qty-val" id="inv-adh_20x24">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('adh_20x24',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">24x32" <small>(60x80 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('adh_24x32',-1)">−</button>
+        <span class="inv-qty-val" id="inv-adh_24x32">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('adh_24x32',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">16x20" <small>(40x50 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('adh_16x20',-1)">−</button>
+        <span class="inv-qty-val" id="inv-adh_16x20">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('adh_16x20',1)">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEXTURA -->
+  <div class="inv-card" style="border-left-color:#f472b6;">
+    <h3>✨ Textura <small style="color:#4b5563;font-weight:400;">(1 por foto ampliada)</small></h3>
+    <div class="inv-item">
+      <span class="inv-label">11x14"</span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('tex_11x14',-1)">−</button>
+        <span class="inv-qty-val" id="inv-tex_11x14">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('tex_11x14',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">20x24" <small>(50x60 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('tex_20x24',-1)">−</button>
+        <span class="inv-qty-val" id="inv-tex_20x24">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('tex_20x24',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">24x32" <small>(60x80 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('tex_24x32',-1)">−</button>
+        <span class="inv-qty-val" id="inv-tex_24x32">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('tex_24x32',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">16x20" <small>(40x50 cm)</small></span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('tex_16x20',-1)">−</button>
+        <span class="inv-qty-val" id="inv-tex_16x20">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('tex_16x20',1)">+</button>
+      </div>
+    </div>
+    <textarea class="inv-note" id="inv-note-textura" placeholder="Notas textura..." onchange="invSaveNote('textura',this.value)"></textarea>
+  </div>
+
+  <!-- CAJAS DE FOTOS -->
+  <div class="inv-card" style="border-left-color:#34d399;">
+    <h3>📦 Cajas de fotos</h3>
+    <div class="inv-item">
+      <span class="inv-label">Para 100 fotos 5x7</span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('caja_fotos_100',-1)">−</button>
+        <span class="inv-qty-val" id="inv-caja_fotos_100">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('caja_fotos_100',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">Para 200 fotos 5x7</span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('caja_fotos_200',-1)">−</button>
+        <span class="inv-qty-val" id="inv-caja_fotos_200">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('caja_fotos_200',1)">+</button>
+      </div>
+    </div>
+    <textarea class="inv-note" id="inv-note-cajas-fotos" placeholder="Notas cajas fotos (tamaños, facturas)..." onchange="invSaveNote('cajas-fotos',this.value)"></textarea>
+  </div>
+
+  <!-- CAJAS DE USB -->
+  <div class="inv-card" style="border-left-color:#fb923c;">
+    <h3>💾 Cajas de USB</h3>
+    <div class="inv-item">
+      <span class="inv-label">Caja USB impresa</span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('caja_usb',-1)">−</button>
+        <span class="inv-qty-val" id="inv-caja_usb">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('caja_usb',1)">+</button>
+      </div>
+    </div>
+    <div class="inv-item">
+      <span class="inv-label">USB (unidades)</span>
+      <div class="inv-qty">
+        <button class="inv-qty-btn" onclick="invAdj('usb_unidad',-1)">−</button>
+        <span class="inv-qty-val" id="inv-usb_unidad">0</span>
+        <button class="inv-qty-btn" onclick="invAdj('usb_unidad',1)">+</button>
+      </div>
+    </div>
+    <textarea class="inv-note" id="inv-note-cajas-usb" placeholder="Notas cajas USB (conteo, facturas)..." onchange="invSaveNote('cajas-usb',this.value)"></textarea>
+  </div>
+
+</div>
+
+<!-- Necesidades vs inventario -->
+<div class="section">
+  <h2>Necesidades vs Inventario <small style="color:#4b5563;font-weight:400;margin-left:8px;">(eventos pendientes de entrega)</small></h2>
+  <div class="tbl-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Material</th>
+        <th class="th-center">En inventario</th>
+        <th class="th-center">Necesario (pendientes)</th>
+        <th class="th-center">Diferencia</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-inv-needs">
+      <tr class="loading-row"><td colspan="5">Carga la pestaña Entregas primero…</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+</div><!-- /tab-inventario -->
+
+<script>
+// ── Tab switching ──
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelector(`.tab-btn[onclick*="${tab}"]`).classList.add('active');
+  if (tab === 'entregas' && !_entregasLoaded) loadEntregas();
+  sessionStorage.setItem('f7_tab', tab);
+}
+
+window.addEventListener('beforeunload', () => {
+  sessionStorage.setItem('f7_scroll', String(window.scrollY));
+});
+</script>
+
+<script>
+const SUPABASE_URL  = 'https://nzpujmlienzfetqcgsxz.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im56cHVqbWxpZW56ZmV0cWNnc3h6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ2ODYzMzYsImV4cCI6MjA5MDI2MjMzNn0.xl3lsb-KYj5tVLKTnzpbsdEGoV9ySnswH4eyRuyEH1s';
+const SB_H = { 'apikey': SUPABASE_ANON, 'Authorization': `Bearer ${SUPABASE_ANON}` };
+
+// ── Proyectos: slug (=carpeta), nombre display, dominio, páginas disponibles ──
+// Proyectos: evento_admin (dominio, páginas, orden) + eventos (slug, nombre). Se llena en cargarAdmin().
+let PROJECTS = [];
+
+const FMAP = [
+  { fecha:'2026-03-28', fotos:176,  proyecto:'xv-anos-clara-susana',   slug:'xv-anos-clara-susana',   nota:'DSC_2776' },
+  { fecha:'2026-03-21', fotos:1007, proyecto:'invitacion-boda-daniel',  slug:'invitacion-boda-daniel',  nota:'DSC_2905 · Daniel & Paulina' },
+  { fecha:'2026-03-15', fotos:995,  proyecto:'?', slug:null, nota:'DJI+DSC_1017 · sin identificar' },
+  { fecha:'2026-03-14', fotos:1001, proyecto:'?', slug:null, nota:'C2_DSC_0105+DSC_0760 · boda' },
+  { fecha:'2026-02-14', fotos:491,  proyecto:'?', slug:null, nota:'DSC_7049+DJI · San Valentín' },
+  { fecha:'2026-02-07', fotos:263,  proyecto:'?', slug:null, nota:'DJI · myf' },
+  { fecha:'2026-01-30', fotos:734,  proyecto:'?', slug:null, nota:'DJI · FOTOS subdir' },
+  { fecha:'2026-01-16', fotos:380,  proyecto:'?', slug:null, nota:'DJI · sin subdir' },
+  { fecha:'2026-01-10', fotos:275,  proyecto:'?', slug:null, nota:'DSC_7706 · 2/Ampliacion' },
+  { fecha:'2025-12-31', fotos:6,   proyecto:'?', slug:null, nota:'DJI · Xv subdir' },
+  { fecha:'2025-12-20', fotos:1,   proyecto:'xv-anos-isis-lara',      slug:'xv-anos-isis-lara',      nota:'isis subdir' },
+  { fecha:'2025-12-19', fotos:3,   proyecto:'xv-anos-angel-said',     slug:'xv-anos-angel-said',     nota:'angel subdir' },
+  { fecha:'2025-11-29', fotos:1,   proyecto:'?', slug:null, nota:'"mariana y areli"' },
+  { fecha:'2025-11-22', fotos:1,   proyecto:'contrato-ale-soto',      slug:null, nota:'alesoto' },
+  { fecha:'2025-11-16', fotos:1,   proyecto:'xv-anos-jade-ramos',     slug:'xv-anos-jade-ramos',     nota:'jade' },
+  { fecha:'2025-11-15', fotos:1,   proyecto:'xv-anos-alexa-esmeralda',slug:'xv-anos-alexa-esmeralda',nota:'Esmeralda' },
+  { fecha:'2025-08-09', fotos:3,   proyecto:'?', slug:null, nota:'fotos subdir' },
+  { fecha:'2025-07-19', fotos:3,   proyecto:'?', slug:null, nota:'TODAS subdir' },
+  { fecha:'2024-12-15', fotos:38,  proyecto:'?', slug:null, nota:'DJI · sin subdir' },
+];
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function vc(n) { // visit count → colored display
+  if (!n) return `<span class="pv-count zero">0</span>`;
+  if (n < 5)  return `<span class="pv-count low">${n}</span>`;
+  if (n < 20) return `<span class="pv-count mid">${n}</span>`;
+  return `<span class="pv-count high">${n}</span>`;
+}
+function pageCell(count, url, exists, label) {
+  if (!exists) return `<td class="td-center"><span class="pv-none">—</span></td>`;
+  const lbl = label ? `<div style="font-size:.6rem;color:#6b7280;margin-top:2px;">${label}</div>` : '';
+  return `<td class="td-center">
+    <a class="pv-link" href="https://${url}" target="_blank" style="text-decoration:none;display:block;">
+      ${vc(count)}${lbl}
+    </a>
+  </td>`;
+}
+function badge(cls, txt) { return `<span class="badge ${cls}">${txt}</span>`; }
+function statusBadge(total, hasSelector) {
+  if (!hasSelector) return badge('gris', 'sin selector');
+  if (total === null) return badge('gris', 'sin datos');
+  if (total === 0) return badge('rojo', '⚠ sin sel.');
+  if (total < 5)  return badge('amber', 'iniciando');
+  if (total < 20) return badge('amber', 'en selección');
+  return badge('verde', 'activo');
+}
+
+// ── Fetch helpers ─────────────────────────────────────────────────────────────
+async function sbGet(path) {
+  const r = await fetch(SUPABASE_URL + path, { headers: SB_H });
+  return r.ok ? r.json() : [];
+}
+
+async function sbGetAll(path, pageSize = 1000) {
+  const sep = path.includes('?') ? '&' : '?';
+  let all = [], offset = 0;
+  while (true) {
+    const r = await fetch(
+      `${SUPABASE_URL}${path}${sep}limit=${pageSize}&offset=${offset}`,
+      { headers: SB_H }
+    );
+    if (!r.ok) break;
+    const page = await r.json();
+    if (!Array.isArray(page) || page.length === 0) break;
+    all = all.concat(page);
+    if (page.length < pageSize) break;
+    offset += pageSize;
+  }
+  return all;
+}
+
+// ── Main loader ───────────────────────────────────────────────────────────────
+let evCache = null;
+
+// ═══════════════ DATOS ADMINISTRATIVOS EN SUPABASE ═════════════════════════
+let ADMIN = {};  // slug -> fila de evento_admin (+ evento_id)
+let INV = {};    // clave -> {cantidad, nota}
+async function sbUpsert(tabla, filas, conflicto) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}?on_conflict=${conflicto}`, { method: 'POST', headers: { ...SB_H, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(filas) });
+  if (!r.ok) { const t = await r.text(); console.error(tabla, t); alert('No se guardó en la base de datos: ' + t); }
+}
+function guardarAdmin(slug, campos) {
+  const a = ADMIN[slug]; if (!a) return;
+  Object.assign(a, campos);
+  return fetch(`${SUPABASE_URL}/rest/v1/evento_admin?evento_id=eq.${a.evento_id}`, { method: 'PATCH', headers: { ...SB_H, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(campos) })
+    .then(r => { if (!r.ok) r.text().then(t => alert('No se guardó: ' + t)); });
+}
+async function cargarAdmin() {
+  const [adm, inv, amp, cfg] = await Promise.all([
+    sbGet('/rest/v1/evento_admin?select=*,ev:eventos(slug,nombre)&order=orden.asc.nullslast'),
+    sbGet('/rest/v1/inventario?select=clave,cantidad,nota'),
+    sbGet('/rest/v1/costos_ampliacion?select=medida,costo'),
+    sbGet('/rest/v1/eventos_config?seccion=eq.contrato&select=evento_id,datos'),
+  ]);
+  ADMIN = {}; PROJECTS = [];
+  for (const a of adm) {
+    const { ev, ...fila } = a; ADMIN[ev.slug] = fila;
+    PROJECTS.push({ slug: ev.slug, nombre: ev.nombre, dom: a.dominio, pages: a.paginas || [] });
+  }
+  INV = {}; inv.forEach(i => INV[i.clave] = { cantidad: i.cantidad, nota: i.nota });
+  COSTO_AMP = {}; amp.forEach(a => COSTO_AMP[a.medida] = +a.costo);
+  const slugDe = {}; adm.forEach(a => slugDe[a.evento_id] = a.ev.slug);
+  ENTREGABLES = {};
+  const evs = await sbGet('/rest/v1/eventos?select=id,slug,tipo&limit=1000'); TIPO_EV = {}; evs.forEach(e => { slugDe[e.id] = slugDe[e.id] || e.slug; TIPO_EV[e.slug] = e.tipo; });
+  for (const c of cfg) {
+    const d = c.datos || {}; if (!('fotos_impresas' in d || 'ampliacion' in d || 'caja_fotos' in d)) continue;
+    ENTREGABLES[slugDe[c.evento_id]] = { fotos: +d.fotos_impresas || 0, amp: d.ampliacion || false, cajaFotos: d.caja_fotos || false, cajaUsb: !!d.caja_usb, usb: !!d.usb, ...(d.alt_fotos ? { altFotos: d.alt_fotos } : {}) };
+  }
+  await migrarLocalAdmin();
+}
+// Pasa a la BD (una sola vez) lo que este navegador tenía guardado en localStorage
+async function migrarLocalAdmin() {
+  const leer = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  const viejo = { ent: leer('f7_entregas'), pip: leer('f7_pipeline'), chk: leer('f7_checklist'), notas: leer('f7_clientes_notas'), inv: leer('f7_inventario'), invn: leer('f7_inv_notas') };
+  if (!Object.values(viejo).some(Boolean)) return;
+  let n = 0;
+  for (const [slug, v] of Object.entries(viejo.ent || {})) if (ADMIN[slug] && (v.entregado || v.notas)) { await guardarAdmin(slug, { entregado: !!v.entregado || ADMIN[slug].entregado, entrega_notas: v.notas || ADMIN[slug].entrega_notas }); n++; }
+  for (const [slug, v] of Object.entries(viejo.pip || {})) if (ADMIN[slug] && v) { await guardarAdmin(slug, { pipeline_etapa: v }); n++; }
+  for (const [slug, v] of Object.entries(viejo.chk || {})) if (ADMIN[slug] && Object.keys(v || {}).length) { await guardarAdmin(slug, { checklist: { ...ADMIN[slug].checklist, ...v } }); n++; }
+  for (const [slug, v] of Object.entries(viejo.notas || {})) if (ADMIN[slug] && v) { await guardarAdmin(slug, { cliente_nota: v }); n++; }
+  if (viejo.inv) { const filas = Object.entries(viejo.inv).map(([k, c]) => ({ clave: k, cantidad: +c || 0, nota: (viejo.invn || {})[k] || INV[k]?.nota || null })); await sbUpsert('inventario', filas, 'clave'); filas.forEach(f => INV[f.clave] = { cantidad: f.cantidad, nota: f.nota }); n += filas.length; }
+  for (const k of ['f7_entregas', 'f7_pipeline', 'f7_checklist', 'f7_clientes_notas', 'f7_inventario', 'f7_inv_notas']) {
+    const v = localStorage.getItem(k); if (v !== null) { localStorage.setItem(k + '_migrado', v); localStorage.removeItem(k); }
+  }
+  if (n) alert(`Se pasaron a la base de datos ${n} registro(s) que estaban guardados solo en este navegador (entregas, pipeline, checklist, notas, inventario).`);
+}
+
+async function loadAll() {
+  document.getElementById('last-update').textContent = 'Cargando…';
+
+  await cargarAdmin();
+  // Fetch all eventos
+  const eventos = await sbGet('/rest/v1/eventos?select=id,slug,nombre,fecha_evento&limit=200');
+  const evBySlug = {};
+  for (const ev of eventos) evBySlug[ev.slug] = ev;
+
+  // Fetch all selecciones + visitas in bulk
+  const [allSels, allVis] = await Promise.all([
+    sbGetAll('/rest/v1/selecciones?select=evento_id,impresion,invitacion,descartada,ampliacion,datos'),
+    sbGetAll('/rest/v1/visitas?select=evento_id,pagina'),
+  ]);
+
+  // Group by evento_id
+  const selsByEv = {};
+  for (const s of allSels) {
+    if (!selsByEv[s.evento_id]) selsByEv[s.evento_id] = [];
+    selsByEv[s.evento_id].push(s);
+  }
+  const visByEv = {};
+  for (const v of allVis) {
+    if (!visByEv[v.evento_id]) visByEv[v.evento_id] = {};
+    visByEv[v.evento_id][v.pagina] = (visByEv[v.evento_id][v.pagina] || 0) + 1;
+  }
+
+  // Build enriched project list
+  const rows = PROJECTS.map(p => {
+    const ev = evBySlug[p.slug];
+    const eid = ev ? ev.id : null;
+    const sels = eid ? (selsByEv[eid] || []) : [];
+    const vis  = eid ? (visByEv[eid]  || {}) : {};
+
+    // Count selections — handle both formats
+    let imp=0, inv=0, amp=0, desc=0;
+    for (const s of sels) {
+      const d = s.datos;
+      if (d && d.categories) {
+        if (d.categories.includes('impresion')) imp++;
+        if (d.categories.includes('invitacion') || d.categories.includes('invitaciones_web')) inv++;
+        if (d.categories.includes('ampliacion')) amp++;
+        if (d.categories.includes('descartada')) desc++;
+      } else {
+        if (s.impresion)  imp++;
+        if (s.invitacion) inv++;
+        if (s.ampliacion) amp++;
+        if (s.descartada) desc++;
+      }
+    }
+    // For inline format: sels may be 1 row with datos = snapshot object
+    let total = sels.length;
+    if (sels.length === 1 && sels[0].datos && typeof sels[0].datos === 'object') {
+      const snap = sels[0].datos;
+      if (Object.keys(snap).length > 1) {
+        total = Object.values(snap).filter(v => v && v.categories && v.categories.length).length;
+        imp = Object.values(snap).filter(v => v && v.categories && v.categories.includes('impresion')).length;
+        inv = Object.values(snap).filter(v => v && v.categories && (v.categories.includes('invitacion') || v.categories.includes('invitaciones_web'))).length;
+        amp = Object.values(snap).filter(v => v && v.categories && v.categories.includes('ampliacion')).length;
+        desc= Object.values(snap).filter(v => v && v.categories && v.categories.includes('descartada')).length;
+      }
+    }
+
+    // Visit counts per page
+    const vIndex   = vis['index']        || 0;
+    const vSel     = vis['selector']     || 0;
+    const vContr   = vis['contrato']     || 0;
+    const vLog     = vis['logistica']    || 0;
+    const vDatos   = (vis['datos-edicion'] || 0) + (vis['preparativos'] || 0) + (vis['datos'] || 0);
+    const vInv     = (vis['invitados']   || 0) + (vis['admin'] || 0);
+
+    const fecha = (ev && ev.fecha_evento) || p.fecha || null;
+    return { ...p, eid, total, imp, inv, amp, desc, vIndex, vSel, vContr, vLog, vDatos, vInv, vis, fecha };
+  });
+
+  evCache = rows;
+  try { await loadSaldos(); } catch (e) { console.warn('saldos', e); }
+  renderTable(rows);
+
+  // Stats
+  const withSel = rows.filter(r => r.pages.includes('selector'));
+  document.getElementById('s-total').textContent    = rows.length;
+  document.getElementById('s-noent').textContent    = withSel.filter(r => r.total === 0).length;
+  document.getElementById('s-partial').textContent  = withSel.filter(r => r.total > 0 && r.total < 20).length;
+  document.getElementById('s-delivered').textContent= withSel.filter(r => r.total >= 20).length;
+  const totalVisits = allVis.length;
+  document.getElementById('s-visits').textContent   = totalVisits.toLocaleString('es-MX');
+
+  // F:\ table
+  renderFdisk(rows);
+
+  document.getElementById('last-update').textContent =
+    `Actualizado: ${new Date().toLocaleTimeString('es-MX')} · ${eventos.length} eventos en Supabase · ${allVis.length} visitas totales`;
+}
+
+function renderRow(p) {
+    const hasSel  = p.pages.includes('selector');
+    const hasContr= p.pages.includes('contrato');
+    const hasLog  = p.pages.includes('logistica');
+    const hasDatos= p.pages.includes('datos-edicion') || p.pages.includes('preparativos') || p.pages.includes('datos');
+    const datosPage = p.pages.includes('datos') ? 'datos' : p.pages.includes('datos-edicion') ? 'datos-edicion' : 'preparativos';
+
+    // Selection pills
+    let pills = '';
+    if (hasSel && p.total === 0) {
+      pills = `<span class="sel-zero">ninguna</span>`;
+    } else if (p.total > 0) {
+      pills = `<span class="sel-pill total">${p.total} total</span>`;
+      if (p.imp)  pills += `<span class="sel-pill imp">🖨${p.imp}</span>`;
+      if (p.inv)  pills += `<span class="sel-pill inv">💌${p.inv}</span>`;
+      if (p.amp)  pills += `<span class="sel-pill amp">🖼${p.amp}</span>`;
+      if (p.desc) pills += `<span class="sel-pill desc">✗${p.desc}</span>`;
+    } else {
+      pills = `<span class="sel-zero">—</span>`;
+    }
+
+    // Remap unused standard slots to extra (non-standard) pages
+    const STANDARD_SLOTS = ['selector','contrato','logistica','datos-edicion'];
+    const extraPages = p.pages.filter(pg => pg !== 'index' && !STANDARD_SLOTS.includes(pg) && pg !== 'preparativos');
+    const unusedSlots = STANDARD_SLOTS.filter(s => !p.pages.includes(s));
+    const slotMap = {}; // slotName → extraPage name
+    unusedSlots.forEach((slot, i) => { if (extraPages[i]) slotMap[slot] = extraPages[i]; });
+
+    const TODAY2 = new Date().toISOString().slice(0,10);
+    const isFuture2 = p.fecha && p.fecha >= TODAY2;
+    const fechaLabel = p.fecha ? `<div style="font-size:.72rem;color:${isFuture2?'#34d399':'#6b7280'};margin-top:2px;">${p.fecha}${isFuture2?' 🔜':''}</div>` : '';
+    return `<tr data-slug="${p.slug}" data-nombre="${p.nombre.toLowerCase()}">
+      <td>
+        <div class="ev-name">${p.nombre}</div>
+        <a class="ev-domain" href="https://${p.dom}" target="_blank">${p.dom}</a>
+        <div class="ev-slug">${p.slug}</div>
+        ${fechaLabel}
+      </td>
+      ${pageCell(p.vIndex, `${p.dom}/index.html`, true)}
+      ${slotMap['selector']  ? pageCell(p.vis[slotMap['selector']]||0,  `${p.dom}/${slotMap['selector']}.html`,  true, slotMap['selector'])  : pageCell(p.vSel,   `${p.dom}/selector.html`,   hasSel)}
+      ${slotMap['contrato']  ? pageCell(p.vis[slotMap['contrato']]||0,  `${p.dom}/${slotMap['contrato']}.html`,  true, slotMap['contrato'])  : pageCell(p.vContr, `${p.dom}/contrato.html`,   hasContr)}
+      ${slotMap['logistica'] ? pageCell(p.vis[slotMap['logistica']]||0, `${p.dom}/${slotMap['logistica']}.html`, true, slotMap['logistica']) : pageCell(p.vLog,   `${p.dom}/logistica.html`,  hasLog)}
+      ${slotMap['datos-edicion'] ? pageCell(p.vis[slotMap['datos-edicion']]||0, `${p.dom}/${slotMap['datos-edicion']}.html`, true, slotMap['datos-edicion']) : pageCell(p.vDatos, `${p.dom}/${datosPage}.html`, hasDatos)}
+      ${pageCell(p.vInv, `${p.dom}/invitados.html`, true)}
+      <td><div class="sel-bar">${pills}</div></td>
+      <td>${statusBadge(hasSel ? p.total : null, hasSel)}</td>
+    </tr>`;
+}
+
+let _dashFilter = sessionStorage.getItem('f7_dash_filter') || 'futuros';
+
+function renderTable(rows) {
+  const TODAY = new Date().toISOString().slice(0,10);
+  const todayLabel = new Date().toLocaleDateString('es-MX', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+  const todayRow = `<tr style="background:rgba(16,185,129,.12);"><td colspan="8" style="text-align:center;padding:7px 0;color:#34d399;font-weight:700;font-size:.8rem;letter-spacing:2px;border-top:2px solid #10b981;border-bottom:2px solid #10b981;">▶ HOY · ${todayLabel}</td></tr>`;
+
+  const future   = rows.filter(p => p.fecha && p.fecha >= TODAY).sort((a,b) => a.fecha.localeCompare(b.fecha));
+  const sinFecha = rows.filter(p => !p.fecha).sort((a,b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const past     = rows.filter(p => p.fecha && p.fecha < TODAY).sort((a,b) => b.fecha.localeCompare(a.fecha));
+
+  let html = '';
+  if (_dashFilter === 'futuros') {
+    future.forEach(p => { html += renderRow(p); });
+    sinFecha.forEach(p => { html += renderRow(p); });
+  } else if (_dashFilter === 'pasados') {
+    past.forEach(p => { html += renderRow(p); });
+  } else {
+    future.forEach(p => { html += renderRow(p); });
+    html += todayRow;
+    sinFecha.forEach(p => { html += renderRow(p); });
+    past.forEach(p => { html += renderRow(p); });
+  }
+
+  const tbody = document.getElementById('tbl-main-body');
+  tbody.innerHTML = html;
+
+  // Update subtab buttons
+  ['futuros','pasados','todos'].forEach(m => {
+    const btn = document.getElementById('st-' + m);
+    if (btn) btn.className = 'subtab-btn' + (m === _dashFilter ? ' active' : '');
+  });
+}
+
+function filterDashboard(mode) {
+  _dashFilter = mode;
+  sessionStorage.setItem('f7_dash_filter', mode);
+  if (evCache) renderTable(evCache);
+}
+
+function renderFdisk(rows) {
+  const slugToRow = {};
+  rows.forEach(r => { slugToRow[r.slug] = r; });
+  const TODAY = new Date().toISOString().slice(0,10);
+  const todayLabel = new Date().toLocaleDateString('es-MX', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+  const todayRow = `<tr style="background:rgba(16,185,129,.12);"><td colspan="8" style="text-align:center;padding:7px 0;color:#34d399;font-weight:700;font-size:.8rem;letter-spacing:2px;border-top:2px solid #10b981;border-bottom:2px solid #10b981;">▶ HOY · ${todayLabel}</td></tr>`;
+
+  // Build fecha → row map so '?' FMAP entries auto-link to Supabase events by date
+  const byFecha = {};
+  rows.forEach(r => { if (r.fecha) byFecha[r.fecha] = r; });
+
+  const sorted = [...FMAP].sort((a,b) => b.fecha.localeCompare(a.fecha));
+  const future = sorted.filter(f => f.fecha >= TODAY);
+  const past   = sorted.filter(f => f.fecha < TODAY);
+
+  const makeRow = f => {
+    const slug = f.slug || (f.proyecto !== '?' ? f.proyecto : (byFecha[f.fecha]||{}).slug || null);
+    const r    = slug ? slugToRow[slug] : null;
+    const sel  = r ? r.total : (f.proyecto !== '?' ? null : null);
+    const vis  = r ? Object.values(r.vis).reduce((a,b)=>a+b,0) : '—';
+    const isPast = f.fecha < TODAY;
+    const nombre = f.proyecto !== '?' ? f.proyecto : (r ? r.nombre : null);
+    let st;
+    if (!nombre)                       st = badge('gris', 'sin identificar');
+    else if (!isPast)                  st = badge('azul', 'futuro');
+    else if (sel === null)             st = badge('gris', 'sin SB');
+    else if (sel === 0)                st = badge('rojo', '⚠ sin sel.');
+    else if (sel < 10)                 st = badge('amber', 'en selección');
+    else                               st = badge('verde', 'completo');
+
+    const proyLink = r
+      ? `<a style="color:#818cf8;text-decoration:none" href="https://${r.dom}" target="_blank">${nombre}</a>`
+      : nombre
+        ? `<span style="color:#9ca3af">${nombre}</span>`
+        : `<span style="color:#374151">sin identificar</span>`;
+
+    return `<tr>
+      <td><span class="fdisk-fecha">${f.fecha}</span></td>
+      <td>${proyLink}</td>
+      <td style="font-family:monospace;font-size:.75rem;color:#6b7280">${slug||'—'}</td>
+      <td class="td-center">${f.fotos}</td>
+      <td class="td-center" style="color:${sel===0?'#f87171':sel?'#34d399':'#4b5563'}">${sel !== null ? sel : '—'}</td>
+      <td class="td-center">${vis}</td>
+      <td>${st}</td>
+      <td style="font-size:.72rem;color:#6b7280">${f.nota}</td>
+    </tr>`;
+  };
+
+  const tbody = document.getElementById('tbl-fdisk-body');
+  tbody.innerHTML = future.map(makeRow).join('') + todayRow + past.map(makeRow).join('');
+}
+
+function filterTable() {
+  const q = document.getElementById('search-box').value.toLowerCase();
+  document.querySelectorAll('#tbl-main-body tr').forEach(tr => {
+    const nombre = tr.dataset.nombre || '';
+    const slug   = tr.dataset.slug   || '';
+    tr.style.display = (!q || nombre.includes(q) || slug.includes(q)) ? '' : 'none';
+  });
+}
+
+let _rsvpFilterMode = 'all';
+function filterRsvp(mode) {
+  _rsvpFilterMode = mode;
+  const TODAY = new Date().toISOString().slice(0,10);
+  document.querySelectorAll('#tbl-rsvp-body tr').forEach(tr => {
+    if (mode === 'future') {
+      const fecha = tr.dataset.fecha || '';
+      tr.style.display = (fecha && fecha >= TODAY) ? '' : 'none';
+    } else {
+      tr.style.display = '';
+    }
+  });
+  document.getElementById('btn-rsvp-future').style.background = mode==='future' ? '#0f5132' : '#14351f';
+  document.getElementById('btn-rsvp-all').style.background = mode==='all' ? '#2d3748' : '#1e2030';
+}
+
+// ── Sitios Foro 7 ─────────────────────────────────────────────────────────────
+const FORO7_SITES = [
+  { slug:'foro7',       nombre:'Foro 7',       dom:'foro7.invitados.org',   pages:['index','bodas','eventos','xv-anos','corporativo','empresas','redes','cotizacion'] },
+  { slug:'studio',      nombre:'Studio 3D',    dom:'studio.invitados.org',  pages:['index','bodas','eventos','xv-anos','corporativo','empresas','redes','album-interactivo'] },
+  { slug:'pagina-foro7',nombre:'invitados.org',dom:'invitados.org',         pages:['index'] },
+];
+
+async function loadSites() {
+  const slugList = FORO7_SITES.map(s => s.slug).join(',');
+  const evs = await sbGet(`/rest/v1/eventos?slug=in.(${slugList})&select=id,slug`);
+  const evBySlug = {};
+  for (const e of evs) evBySlug[e.slug] = e;
+
+  const eidList = evs.map(e => e.id).join(',');
+  const vis = eidList ? await sbGetAll(`/rest/v1/visitas?evento_id=in.(${eidList})&select=evento_id,pagina`) : [];
+
+  const visByEv = {};
+  for (const v of vis) {
+    if (!visByEv[v.evento_id]) visByEv[v.evento_id] = {};
+    visByEv[v.evento_id][v.pagina] = (visByEv[v.evento_id][v.pagina] || 0) + 1;
+  }
+
+  const totalSiteVisits = vis.length;
+  document.getElementById('s-sites').textContent = totalSiteVisits.toLocaleString('es-MX');
+
+  const tbody = document.getElementById('tbl-sites-body');
+  tbody.innerHTML = FORO7_SITES.map(s => {
+    const ev = evBySlug[s.slug];
+    const vp = ev ? (visByEv[ev.id] || {}) : {};
+    const g = (p) => vp[p] || 0;
+    const total = Object.values(vp).reduce((a,b)=>a+b,0);
+    const otros = ['cotizacion','album-interactivo'].map(p => g(p)).reduce((a,b)=>a+b,0);
+    const sitCell = (count, page) => {
+      if (!s.pages.includes(page)) return `<td class="td-center"><span class="pv-none">—</span></td>`;
+      return `<td class="td-center"><a href="https://${s.dom}/${page === 'index' ? '' : page + '.html'}" target="_blank" style="text-decoration:none;display:block;">${vc(count)}</a></td>`;
+    };
+    return `<tr>
+      <td>
+        <div class="ev-name">${s.nombre}</div>
+        <a class="ev-domain" href="https://${s.dom}" target="_blank">${s.dom}</a>
+      </td>
+      ${sitCell(g('index'), 'index')}
+      ${sitCell(g('bodas'), 'bodas')}
+      ${sitCell(g('eventos'), 'eventos')}
+      ${sitCell(g('xv-anos'), 'xv-anos')}
+      ${sitCell(g('empresas'), 'empresas')}
+      ${sitCell(g('redes'), 'redes')}
+      <td class="td-center">${otros ? vc(otros) : '<span class="pv-none">—</span>'}</td>
+      <td class="td-center" style="font-weight:600">${vc(total)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── RSVP loader ───────────────────────────────────────────────────────────────
+async function loadRsvp() {
+  const invitados = await sbGet('/rest/v1/invitados?select=evento_id,status,asiste,pases_asignados,pases_confirmados&limit=5000');
+  if (!invitados.length) {
+    document.getElementById('tbl-rsvp-body').innerHTML =
+      '<tr class="loading-row"><td colspan="8" style="color:#374151">Sin invitados registrados aún</td></tr>';
+    return;
+  }
+
+  // Fetch evento names
+  const eventos = await sbGet('/rest/v1/eventos?select=id,slug,nombre,fecha_evento&limit=200');
+  const evById  = {};
+  for (const e of eventos) evById[e.id] = e;
+
+  // Group by evento_id
+  const byEv = {};
+  for (const inv of invitados) {
+    const eid = inv.evento_id;
+    if (!byEv[eid]) byEv[eid] = { total:0, pendiente:0, vista:0, enviada:0, confirmada:0, declinada:0, pases:0, pases_conf:0 };
+    const g = byEv[eid];
+    g.total++;
+    g.pases     += inv.pases_asignados  || 0;
+    g.pases_conf+= (inv.asiste && inv.pases_confirmados) ? inv.pases_confirmados : 0;
+    const s = inv.status || 'pendiente';
+    if (s === 'pendiente' || s === 'enviada') g.pendiente++;
+    if (s === 'vista')      g.vista++;
+    if (s === 'confirmada') g.confirmada++;
+    if (s === 'declinada')  g.declinada++;
+  }
+
+  // Show ALL projects that have 'index' page (invitations), with RSVP data or zeros
+  const evBySlug = {};
+  for (const e of eventos) evBySlug[e.slug] = e;
+
+  const rsvpProjects = PROJECTS.filter(p => p.pages.includes('index'));
+  const rows = rsvpProjects.map(p => {
+    const ev  = evBySlug[p.slug] || { id: null, slug: p.slug, nombre: p.nombre, fecha_evento: null };
+    const g   = byEv[ev.id] || { total:0, pendiente:0, vista:0, enviada:0, confirmada:0, declinada:0, pases:0, pases_conf:0 };
+    return { ...g, ev, dom: p.dom };
+  }).sort((a, b) => {
+    const fa = a.ev.fecha_evento, fb = b.ev.fecha_evento;
+    const TODAY = new Date().toISOString().slice(0,10);
+    // Future events first (ASC), then past (DESC)
+    const aFut = fa && fa >= TODAY, bFut = fb && fb >= TODAY;
+    if (aFut && bFut) return fa.localeCompare(fb);
+    if (aFut) return -1;
+    if (bFut) return 1;
+    if (fa && fb) return fb.localeCompare(fa);
+    if (fa) return -1; if (fb) return 1;
+    return a.ev.nombre.localeCompare(b.ev.nombre, 'es');
+  });
+
+  // Stats bar update
+  const totalRsvp = rows.reduce((s,r)=>s+r.total,0);
+  const totalConf = rows.reduce((s,r)=>s+r.confirmada,0);
+  document.getElementById('s-rsvp-total').textContent  = totalRsvp;
+  document.getElementById('s-rsvp-conf').textContent   = totalConf;
+
+  const colNum = (n, cls='') => `<td class="td-center"><span style="font-weight:600;font-size:.9rem;${cls}">${n||0}</span></td>`;
+
+  document.getElementById('tbl-rsvp-body').innerHTML = rows.map(r => {
+    const inv_url   = r.dom ? `https://${r.dom}/invitados.html` : '#';
+    const event_url = r.dom ? `https://${r.dom}` : '#';
+    const TODAY = new Date().toISOString().slice(0,10);
+    const isFuture = r.ev.fecha_evento && r.ev.fecha_evento >= TODAY;
+    const fechaLabel = r.ev.fecha_evento
+      ? `<div style="font-size:.7rem;color:${isFuture?'#34d399':'#9ca3af'};">${r.ev.fecha_evento}${isFuture?' 🔜':''}</div>`
+      : '';
+    return `<tr data-fecha="${r.ev.fecha_evento||''}">
+      <td>
+        <div class="ev-name"><a href="${event_url}" target="_blank" style="color:#e1e4ed;text-decoration:none;">${r.ev.nombre || r.ev.slug}</a></div>
+        ${fechaLabel}
+        <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
+          <a href="${event_url}" target="_blank" style="display:inline-block;padding:2px 7px;background:#1c2a40;border:1px solid #2d4a6e;color:#60a5fa;border-radius:4px;font-size:.68rem;text-decoration:none;">🌐 Invitación</a>
+          <a href="${inv_url}" target="_blank" style="display:inline-block;padding:2px 7px;background:#14351f;border:1px solid #1a5c30;color:#4ade80;border-radius:4px;font-size:.68rem;text-decoration:none;">👥 Gestionar</a>
+        </div>
+      </td>
+      ${colNum(r.total)}
+      ${colNum(r.pendiente, r.pendiente>0?'color:#fbbf24':'')}
+      ${colNum(r.vista,     r.vista>0?'color:#60a5fa':'')}
+      ${colNum(r.confirmada,r.confirmada>0?'color:#34d399':'')}
+      ${colNum(r.declinada, r.declinada>0?'color:#f87171':'')}
+      ${colNum(r.pases)}
+      ${colNum(r.pases_conf,r.pases_conf>0?'color:#34d399':'')}
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════ ACCESO ════════════════════════════════════════════════════
+// Las tablas de pagos y administración solo responden a una sesión de un correo en la tabla admins.
+const PIN_ADMIN = '7915';          // bloqueo rápido en el celular (la seguridad real es la sesión)
+const LS_SESION = 'f7_admin_sesion';
+let _sesion = null, _arrancado = false;
+const accMsg = (t, err) => { const m = document.getElementById('acc-msg'); m.textContent = t; m.style.color = err ? '#f87171' : '#9ca3af'; };
+async function authPost(path, body) {
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, { method: 'POST', headers: { apikey: SUPABASE_ANON, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.msg || j.message || r.statusText);
+  return j;
+}
+function usarSesion(j) {
+  _sesion = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, email: j.user?.email || _sesion?.email };
+  localStorage.setItem(LS_SESION, JSON.stringify(_sesion));
+  SB_H.Authorization = `Bearer ${_sesion.access_token}`;
+  clearTimeout(usarSesion._t);
+  usarSesion._t = setTimeout(renovarSesion, Math.max(60000, _sesion.expires_at - Date.now() - 120000));
+}
+async function renovarSesion() {
+  try { usarSesion(await authPost('token?grant_type=refresh_token', { refresh_token: _sesion.refresh_token })); return true; }
+  catch (e) { accSalir('La sesión expiró, vuelve a entrar.'); return false; }
+}
+async function accEntrar() {
+  const email = document.getElementById('acc-email').value.trim(), password = document.getElementById('acc-pass').value;
+  if (!email || !password) return accMsg('Escribe correo y contraseña', true);
+  accMsg('Entrando…');
+  try { usarSesion(await authPost('token?grant_type=password', { email, password })); sessionStorage.setItem('f7_pin_ok', '1'); arrancar(); }
+  catch (e) { accMsg(/confirm/i.test(e.message) ? 'Confirma tu correo con el enlace que te llegó y vuelve a entrar.' : 'No se pudo entrar: ' + e.message, true); }
+}
+async function accCrear() {
+  const email = document.getElementById('acc-email').value.trim(), password = document.getElementById('acc-pass').value;
+  if (!email || password.length < 8) return accMsg('Escribe tu correo y una contraseña de al menos 8 caracteres', true);
+  try { const j = await authPost('signup', { email, password }); if (j.access_token) { usarSesion(j); arrancar(); } else accMsg('Listo. Revisa tu correo, confirma con el enlace y luego entra aquí.'); }
+  catch (e) { accMsg('No se pudo crear: ' + e.message, true); }
+}
+async function accOlvide() {
+  const email = document.getElementById('acc-email').value.trim(); if (!email) return accMsg('Escribe tu correo', true);
+  try { await authPost('recover', { email }); accMsg('Te enviamos un correo para cambiar la contraseña.'); } catch (e) { accMsg(e.message, true); }
+}
+function accPin() {
+  const v = document.getElementById('acc-pin-in').value;
+  if (v === PIN_ADMIN) { sessionStorage.setItem('f7_pin_ok', '1'); arrancar(); }
+  else { accMsg('PIN incorrecto', true); document.getElementById('acc-pin-in').value = ''; }
+}
+function accSalir(msg) {
+  localStorage.removeItem(LS_SESION); sessionStorage.removeItem('f7_pin_ok'); _sesion = null;
+  SB_H.Authorization = `Bearer ${SUPABASE_ANON}`;
+  document.getElementById('acceso').style.display = 'flex';
+  document.getElementById('acc-login').style.display = ''; document.getElementById('acc-pin').style.display = 'none';
+  accMsg(msg || 'Inicia sesión');
+}
+async function arrancar() {
+  const ok = await (await fetch(`${SUPABASE_URL}/rest/v1/rpc/es_admin`, { method: 'POST', headers: { ...SB_H, 'Content-Type': 'application/json' }, body: '{}' })).json();
+  if (ok !== true) return accSalir(`La cuenta ${_sesion?.email || ''} no tiene permiso de administrador.`);
+  document.getElementById('acceso').style.display = 'none';
+  if (_arrancado) return; _arrancado = true;
+  loadAll();
+  loadRsvp();
+  loadSites();
+}
+(async function initAcceso() {
+  try { _sesion = JSON.parse(localStorage.getItem(LS_SESION) || 'null'); } catch (e) {}
+  if (!_sesion) return;
+  if (!(await renovarSesion())) return;
+  if (sessionStorage.getItem('f7_pin_ok')) return arrancar();
+  document.getElementById('acc-login').style.display = 'none'; document.getElementById('acc-pin').style.display = '';
+  accMsg(`Sesión de ${_sesion.email || 'admin'} · escribe tu PIN`);
+  setTimeout(() => document.getElementById('acc-pin-in').focus(), 50);
+})();
+
+// ═══════════════ ENTREGAS Y COSTOS ═══════════════════════════════════════════
+let _entregasLoaded = false;
+let _entregasRows = [];
+let _entregasFilter = 'pendientes';
+
+// ── Entregables por evento (extraídos de cada contrato.html) ──
+// Entregables por evento: eventos_config(seccion='contrato') → fotos_impresas, ampliacion, caja_fotos, caja_usb, usb, alt_fotos
+let ENTREGABLES = {};
+
+// Costos de ampliación por tamaño (impresión+textura+marco)
+// Costo de insumos por medida de ampliación: tabla costos_ampliacion
+let COSTO_AMP = {};
+
+// localStorage
+
+
+
+function getEntregaData() {
+  const d = {};
+  for (const [slug, a] of Object.entries(ADMIN)) if (a.entregado || a.entrega_notas) d[slug] = { entregado: a.entregado, notas: a.entrega_notas || '' };
+  return d;
+}
+function saveEntregaData(d) {
+  for (const [slug, v] of Object.entries(d)) {
+    const a = ADMIN[slug]; if (!a) continue;
+    if (a.entregado !== !!v.entregado || (a.entrega_notas || '') !== (v.notas || '')) guardarAdmin(slug, { entregado: !!v.entregado, entrega_notas: v.notas || null });
+  }
+}
+
+async function loadEntregas() {
+  _entregasLoaded = true;
+  const tbody = document.getElementById('tbl-entregas-body');
+  tbody.innerHTML = '<tr class="loading-row"><td colspan="10">Cargando datos de Supabase…</td></tr>';
+
+  const eventos = await sbGet('/rest/v1/eventos?select=id,slug,nombre,fecha_evento&limit=200');
+  const evBySlug = {};
+  for (const ev of eventos) evBySlug[ev.slug] = ev;
+
+  const allSels = await sbGetAll('/rest/v1/selecciones?select=evento_id,impresion,invitacion,descartada,ampliacion,datos');
+
+  const selsByEv = {};
+  for (const s of allSels) {
+    if (!selsByEv[s.evento_id]) selsByEv[s.evento_id] = [];
+    selsByEv[s.evento_id].push(s);
+  }
+
+  const saved = getEntregaData();
+  const TODAY = new Date().toISOString().slice(0,10);
+
+  _entregasRows = PROJECTS.map(p => {
+    const ev = evBySlug[p.slug];
+    const eid = ev ? ev.id : null;
+    const sels = eid ? (selsByEv[eid] || []) : [];
+    const fecha = (ev && ev.fecha_evento) || null;
+
+    let imp=0, inv=0, amp=0, desc=0, total=0;
+    for (const s of sels) {
+      const d = s.datos;
+      if (d && d.categories) {
+        if (d.categories.includes('impresion')) imp++;
+        if (d.categories.includes('invitacion') || d.categories.includes('invitaciones_web')) inv++;
+        if (d.categories.includes('ampliacion')) amp++;
+        if (d.categories.includes('descartada')) desc++;
+      } else {
+        if (s.impresion)  imp++;
+        if (s.invitacion) inv++;
+        if (s.ampliacion) amp++;
+        if (s.descartada) desc++;
+      }
+    }
+    total = sels.length;
+    if (sels.length === 1 && sels[0].datos && typeof sels[0].datos === 'object') {
+      const snap = sels[0].datos;
+      if (Object.keys(snap).length > 1) {
+        total = Object.values(snap).filter(v => v && v.categories && v.categories.length).length;
+        imp = Object.values(snap).filter(v => v && v.categories && v.categories.includes('impresion')).length;
+        inv = Object.values(snap).filter(v => v && v.categories && (v.categories.includes('invitacion') || v.categories.includes('invitaciones_web'))).length;
+        amp = Object.values(snap).filter(v => v && v.categories && v.categories.includes('ampliacion')).length;
+        desc= Object.values(snap).filter(v => v && v.categories && v.categories.includes('descartada')).length;
+      }
+    }
+
+    const s = saved[p.slug] || {};
+    const entregado = s.entregado || false;
+    const notas = s.notas || '';
+
+    return { ...p, eid, fecha, imp, inv, amp, desc, total, entregado, notas };
+  }).filter(r => r.total > 0 || r.entregado) // Only show events with selections or marked as delivered
+    .sort((a,b) => {
+      // Pending first, then delivered. Within each group: by date
+      if (a.entregado !== b.entregado) return a.entregado ? 1 : -1;
+      if (a.fecha && b.fecha) return a.fecha.localeCompare(b.fecha);
+      if (a.fecha) return -1; if (b.fecha) return 1;
+      return a.nombre.localeCompare(b.nombre, 'es');
+    });
+
+  renderEntregas();
+}
+
+function renderEntregas() {
+  const saved = getEntregaData();
+  const tbody = document.getElementById('tbl-entregas-body');
+  let totalCostoPend = 0, totalFotosPend = 0, countPend = 0, countEnt = 0;
+
+  const filteredRows = _entregasRows.filter(r => {
+    if (_entregasFilter === 'pendientes') return !r.entregado;
+    if (_entregasFilter === 'entregados') return r.entregado;
+    return true;
+  });
+
+  const precioImp = parseFloat(document.getElementById('cfg-precio-imp').value) || 4.30;
+  const precioUsb = parseFloat(document.getElementById('cfg-precio-usb').value) || 80.00;
+  const precioCajaUsb = parseFloat(document.getElementById('cfg-precio-caja-usb').value) || 145.00;
+  const precioCajaFotosImp = parseFloat(document.getElementById('cfg-precio-caja-fotos-imp').value) || 220.00;
+  const precioCajaFotosMad = parseFloat(document.getElementById('cfg-precio-caja-fotos-mad').value) || 280.00;
+
+  function calcEvento(r) {
+    const e = ENTREGABLES[r.slug] || { fotos:0, amp:false, cajaFotos:false, cajaUsb:false, usb:false };
+    const costoFotos = r.imp * precioImp;
+    const costoAmp = (e.amp && e.amp !== 'pendiente') ? (COSTO_AMP[e.amp] || 0) : 0;
+    let costoExtras = 0;
+    if (e.usb) costoExtras += precioUsb;
+    if (e.cajaUsb) costoExtras += precioCajaUsb;
+    if (e.cajaFotos === 'impresa') costoExtras += precioCajaFotosImp;
+    if (e.cajaFotos === 'madera') costoExtras += precioCajaFotosMad;
+    return { costoFotos, costoAmp, costoExtras, costoTotal: costoFotos + costoAmp + costoExtras, entregables: e };
+  }
+
+  tbody.innerHTML = filteredRows.map(r => {
+    const c = calcEvento(r);
+
+    if (!r.entregado) {
+      totalCostoPend += c.costoTotal;
+      totalFotosPend += r.imp;
+      countPend++;
+    } else {
+      countEnt++;
+    }
+
+    const TODAY = new Date().toISOString().slice(0,10);
+    const isFuture = r.fecha && r.fecha >= TODAY;
+    const isPast = r.fecha && r.fecha < TODAY;
+    const fechaCls = isFuture ? 'color:#34d399' : isPast ? 'color:#fbbf24' : 'color:#6b7280';
+    const rowCls = r.entregado ? 'row-entregado' : '';
+    const e = c.entregables;
+
+    // Build entregables list
+    let items = [];
+    if (e.fotos) items.push(`<span style="color:#93c5fd;">🖨 ${e.fotos} fotos 5x7</span>`);
+    if (e.amp && e.amp !== 'pendiente') items.push(`<span style="color:#c4b5fd;">🖼 Amp. ${e.amp}</span>`);
+    else if (e.amp === 'pendiente') items.push(`<span style="color:#6b7280;">🖼 Amp. pendiente</span>`);
+    if (e.usb) items.push(`<span style="color:#fbbf24;">💾 USB</span>`);
+    if (e.cajaUsb) items.push(`<span style="color:#fbbf24;">📦 Caja USB</span>`);
+    if (e.cajaFotos === 'impresa') items.push(`<span style="color:#fbbf24;">📦 Caja fotos</span>`);
+    if (e.cajaFotos === 'madera') items.push(`<span style="color:#d97706;">📦 Caja madera</span>`);
+    if (e.altFotos) items.push(`<span style="color:#6b7280;font-size:.65rem;">${e.altFotos}</span>`);
+    const entregablesHtml = items.length ? items.map(i => `<div style="font-size:.7rem;line-height:1.4;">${i}</div>`).join('') : '<span style="color:#374151;font-size:.72rem;">sin datos</span>';
+
+    return `<tr class="${rowCls}" data-slug="${r.slug}" data-entregado="${r.entregado}">
+      <td>
+        <div class="ev-name">${r.nombre}</div>
+        <a class="ev-domain" href="https://${r.dom}" target="_blank">${r.dom}</a>
+      </td>
+      <td class="td-center" style="${fechaCls};font-size:.8rem;font-family:monospace;">${r.fecha || '—'}${isFuture ? ' 🔜' : isPast && !r.entregado ? ' ⚠️' : ''}</td>
+      <td>${entregablesHtml}</td>
+      <td class="td-center" style="font-weight:600;${r.imp?'color:#93c5fd':'color:#374151'}">${r.imp || 0}</td>
+      <td class="td-center" style="color:#93c5fd;font-size:.82rem;">${c.costoFotos ? '$'+c.costoFotos.toFixed(2) : '<span style="color:#374151">—</span>'}</td>
+      <td class="td-center" style="color:#c4b5fd;font-size:.82rem;">${c.costoAmp ? '$'+c.costoAmp.toFixed(2) : '<span style="color:#374151">—</span>'}</td>
+      <td class="td-center" style="color:#fbbf24;font-size:.82rem;">${c.costoExtras ? '$'+c.costoExtras.toFixed(2) : '<span style="color:#374151">—</span>'}</td>
+      <td class="td-center costo-total">$${c.costoTotal.toFixed(2)}</td>
+      <td><input class="notas-input" value="${r.notas.replace(/"/g,'&quot;')}" placeholder="Notas…" onchange="setNotas('${r.slug}',this.value)"></td>
+      <td class="td-center">
+        <button class="toggle-entrega ${r.entregado?'on':'off'}" onclick="toggleEntrega('${r.slug}')" title="${r.entregado?'Entregado':'Pendiente'}"></button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Count all (not just filtered)
+  const allPend = _entregasRows.filter(r => !r.entregado);
+  const allEnt = _entregasRows.filter(r => r.entregado);
+  let allCostPend = 0, allFotosPend = 0;
+  allPend.forEach(r => {
+    const c = calcEvento(r);
+    allCostPend += c.costoTotal;
+    allFotosPend += r.imp;
+  });
+
+  document.getElementById('e-pendientes').textContent = allPend.length;
+  document.getElementById('e-entregados').textContent = allEnt.length;
+  document.getElementById('e-costo-total').textContent = '$' + allCostPend.toFixed(2);
+  document.getElementById('e-fotos-total').textContent = allFotosPend.toLocaleString('es-MX');
+
+  // Update filter button styles
+  ['pendientes','entregados','todos'].forEach(m => {
+    const btn = document.getElementById('btn-e-' + (m==='pendientes'?'pend':m==='entregados'?'ent':'all'));
+    if (btn) btn.style.background = (m === _entregasFilter) ? (m==='pendientes'?'#991b1b':m==='entregados'?'#064e3b':'#2d3748') : '#1e2030';
+  });
+}
+
+function toggleEntrega(slug) {
+  const d = getEntregaData();
+  if (!d[slug]) d[slug] = {};
+  d[slug].entregado = !d[slug].entregado;
+  saveEntregaData(d);
+  // Update in-memory
+  const row = _entregasRows.find(r => r.slug === slug);
+  if (row) row.entregado = d[slug].entregado;
+  renderEntregas();
+}
+
+function setNotas(slug, notas) {
+  const d = getEntregaData();
+  if (!d[slug]) d[slug] = {};
+  d[slug].notas = notas;
+  saveEntregaData(d);
+  const row = _entregasRows.find(r => r.slug === slug);
+  if (row) row.notas = notas;
+}
+
+function filterEntregas(mode) {
+  _entregasFilter = mode;
+  renderEntregas();
+}
+
+function recalcEntregas() {
+  if (_entregasLoaded) renderEntregas();
+}
+
+// ═══════════════ INVENTARIO ══════════════════════════════════════════════════
+
+
+
+function getInv() { const d = {}; for (const [k, v] of Object.entries(INV)) d[k] = v.cantidad; return d; }
+function saveInv(d) {
+  const cambios = Object.entries(d).filter(([k, v]) => !INV[k] || INV[k].cantidad !== v).map(([k, v]) => { INV[k] = { ...(INV[k] || {}), cantidad: v }; return { clave: k, cantidad: v }; });
+  if (cambios.length) sbUpsert('inventario', cambios, 'clave');
+}
+
+function getInvNotes() { const n = {}; for (const [k, v] of Object.entries(INV)) if (v.nota) n[k] = v.nota; return n; }
+
+function invAdj(key, delta) {
+  const d = getInv();
+  d[key] = Math.max(0, (d[key] || 0) + delta);
+  saveInv(d);
+  renderInv();
+}
+
+function invSaveNote(key, val) {
+  INV[key] = { ...(INV[key] || { cantidad: 0 }), nota: val || null };
+  sbUpsert('inventario', [{ clave: key, cantidad: INV[key].cantidad, nota: INV[key].nota }], 'clave');
+}
+
+function renderInv() {
+  const d = getInv();
+  const notes = getInvNotes();
+
+  // Update all qty displays
+  for (const [k, v] of Object.entries(d)) {
+    const el = document.getElementById('inv-' + k);
+    if (el) {
+      el.textContent = v;
+      el.className = 'inv-qty-val ' + (v === 0 ? 'zero' : v <= 2 ? 'low' : 'ok');
+    }
+  }
+
+  // Update notes
+  for (const [k, v] of Object.entries(notes)) {
+    const el = document.getElementById('inv-note-' + k);
+    if (el && el.value !== v) el.value = v;
+  }
+
+  // Alerts for zero items
+  const alerts = [];
+  if (d.caja_fotos_100 === 0 && d.caja_fotos_200 === 0) alerts.push('Sin cajas de fotos en inventario');
+  if (d.caja_usb === 0) alerts.push('Sin cajas de USB');
+  if (d.usb_unidad === 0) alerts.push('Sin USBs disponibles');
+  const alertEl = document.getElementById('inv-alerts');
+  alertEl.innerHTML = alerts.length ? alerts.map(a => `<div class="inv-alert">⚠ ${a}</div>`).join('') : '';
+
+  // Needs vs inventory (only if entregas loaded)
+  if (_entregasLoaded) renderInvNeeds(d);
+}
+
+// Map ampliación sizes to inventory size keys
+function ampToInvSize(amp) {
+  if (!amp || amp === 'pendiente') return null;
+  if (amp.includes('11x14')) return '11x14';
+  if (amp.includes('16x20') || amp.includes('40x50')) return '16x20';
+  if (amp.includes('20x24') || amp.includes('50x60')) return '20x24';
+  if (amp.includes('24x32') || amp.includes('60x80')) return '24x32';
+  return '20x24'; // default
+}
+
+function renderInvNeeds(inv) {
+  const pendientes = _entregasRows.filter(r => !r.entregado);
+  // Count what's needed
+  const need = {
+    marco_11x14:0, marco_20x24:0, marco_24x32:0, marco_16x20:0,
+    foam_11x14:0, foam_20x24:0, foam_24x32:0, foam_16x20:0,
+    adh_11x14:0, adh_20x24:0, adh_24x32:0, adh_16x20:0,
+    tex_11x14:0, tex_20x24:0, tex_24x32:0, tex_16x20:0,
+    caja_fotos_100:0, caja_fotos_200:0,
+    caja_usb:0, usb_unidad:0,
+  };
+
+  for (const r of pendientes) {
+    const e = ENTREGABLES[r.slug];
+    if (!e) continue;
+
+    // Ampliación → marco + foam + adherente + textura
+    const sz = ampToInvSize(e.amp);
+    if (sz) {
+      need['marco_' + sz]++;
+      need['foam_' + sz]++;
+      need['adh_' + sz]++;
+      need['tex_' + sz]++;
+    }
+
+    // Cajas fotos
+    if (e.cajaFotos) {
+      if (e.fotos >= 200) need.caja_fotos_200++;
+      else if (e.fotos > 0) need.caja_fotos_100++;
+    }
+
+    // USB + caja USB
+    if (e.usb) need.usb_unidad++;
+    if (e.cajaUsb) need.caja_usb++;
+  }
+
+  const labels = {
+    marco_11x14:'Marcos 11x14', marco_16x20:'Marcos 16x20 (40x50)', marco_20x24:'Marcos 20x24 (50x60)', marco_24x32:'Marcos 24x32 (60x80)',
+    foam_11x14:'Foamboard 11x14', foam_16x20:'Foamboard 16x20', foam_20x24:'Foamboard 20x24', foam_24x32:'Foamboard 24x32',
+    adh_11x14:'Adherente 11x14', adh_16x20:'Adherente 16x20', adh_20x24:'Adherente 20x24', adh_24x32:'Adherente 24x32',
+    tex_11x14:'Textura 11x14', tex_16x20:'Textura 16x20', tex_20x24:'Textura 20x24', tex_24x32:'Textura 24x32',
+    caja_fotos_100:'Cajas fotos (100)', caja_fotos_200:'Cajas fotos (200)',
+    caja_usb:'Cajas USB', usb_unidad:'USBs',
+  };
+
+  const tbody = document.getElementById('tbl-inv-needs');
+  const rows = Object.keys(need).filter(k => need[k] > 0 || inv[k] > 0).map(k => {
+    const have = inv[k] || 0;
+    const n = need[k];
+    const diff = have - n;
+    const diffCls = diff < 0 ? 'color:#f87171;font-weight:700' : diff === 0 ? 'color:#fbbf24' : 'color:#34d399';
+    const st = diff < 0 ? badge('rojo', `faltan ${Math.abs(diff)}`) : diff === 0 ? badge('amber', 'justo') : badge('verde', `sobran ${diff}`);
+    return `<tr>
+      <td style="font-size:.82rem;">${labels[k] || k}</td>
+      <td class="td-center" style="font-weight:600;">${have}</td>
+      <td class="td-center" style="font-weight:600;">${n}</td>
+      <td class="td-center" style="${diffCls}">${diff > 0 ? '+' : ''}${diff}</td>
+      <td>${st}</td>
+    </tr>`;
+  });
+
+  tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="5" style="color:#4b5563;text-align:center;padding:16px;">Sin necesidades pendientes</td></tr>';
+}
+
+// Init inventory on tab switch
+const _origSwitchTab = switchTab;
+switchTab = function(tab) {
+  _origSwitchTab(tab);
+  if (tab === 'inventario') renderInv();
+  if (tab === 'pagos') loadPagos();
+  if (tab === 'calendario') renderCalendar();
+  if (tab === 'pipeline') renderPipeline();
+  if (tab === 'clientes') loadClientes();
+  if (tab === 'metricas') renderMetricas();
+};
+
+// ═══════════════ PAGOS ══════════════════════════════════════════════════════
+// ═══════════════ PAGOS (Supabase: v_contratos_saldo + contrato_pagos) ═════════
+// Una sola fuente: total = eventos_config(seccion='contrato'), pagos = contrato_pagos,
+// saldo = total - pagos (calculado; eventos.saldo_pendiente lo mantiene un trigger).
+const LS_PAGOS_VIEJO = 'f7_pagos'; // abonos que antes se guardaban solo en este navegador
+let SALDOS = {};      // slug -> {evento_id, slug, nombre, fecha_evento, total, pagado, saldo, pagos:[], datos}
+let _saldosAll = [];
+const money = n => '$' + Number(n || 0).toLocaleString('es-MX');
+
+async function sbSend(method, path, body) {
+  const r = await fetch(SUPABASE_URL + path, { method, headers: { ...SB_H, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(await r.text());
+}
+
+async function loadSaldos() {
+  const [vs, pagos, cfg] = await Promise.all([
+    sbGet('/rest/v1/v_contratos_saldo?select=*&order=fecha_evento.asc.nullslast'),
+    sbGetAll('/rest/v1/contrato_pagos?select=id,evento_id,fecha,concepto,monto,metodo&order=fecha.asc.nullsfirst'),
+    sbGet('/rest/v1/eventos_config?seccion=eq.contrato&select=evento_id,datos'),
+  ]);
+  const cfgBy = {}; (cfg || []).forEach(c => cfgBy[c.evento_id] = c.datos || {});
+  SALDOS = {};
+  _saldosAll = (vs || []).map(v => {
+    const r = { ...v, total: +v.total || 0, pagado: +v.pagado || 0, saldo: +v.saldo || 0,
+      pagos: (pagos || []).filter(p => p.evento_id === v.evento_id), datos: cfgBy[v.evento_id] || {} };
+    SALDOS[v.slug] = r; return r;
+  });
+  await migrarAbonosLocales();
+}
+
+// Pasa a la BD (una sola vez) los abonos que estaban guardados en localStorage
+async function migrarAbonosLocales() {
+  let viejo; try { viejo = JSON.parse(localStorage.getItem(LS_PAGOS_VIEJO) || '{}'); } catch (e) { return; }
+  const filas = [];
+  for (const [slug, d] of Object.entries(viejo || {})) {
+    const ev = SALDOS[slug]; if (!ev) continue;
+    for (const a of (d.abonos || [])) {
+      const monto = parseFloat(a.monto); if (!(monto > 0)) continue;
+      const dup = ev.pagos.some(p => +p.monto === monto && p.fecha === (a.fecha || null));
+      if (!dup) filas.push({ evento_id: ev.evento_id, fecha: a.fecha || null, concepto: 'Abono', monto, metodo: a.metodo || null });
+    }
+  }
+  if (filas.length) {
+    await sbSend('POST', '/rest/v1/contrato_pagos', filas);
+    localStorage.setItem(LS_PAGOS_VIEJO + '_migrado', localStorage.getItem(LS_PAGOS_VIEJO));
+    localStorage.removeItem(LS_PAGOS_VIEJO);
+    await loadSaldos();
+    alert(`Se pasaron ${filas.length} abono(s) guardados en este navegador a la base de datos.`);
+  } else if (Object.keys(viejo || {}).length) {
+    localStorage.setItem(LS_PAGOS_VIEJO + '_migrado', localStorage.getItem(LS_PAGOS_VIEJO));
+    localStorage.removeItem(LS_PAGOS_VIEJO);
+  }
+}
+
+async function loadPagos() {
+  try { await loadSaldos(); } catch (e) { document.getElementById('tbl-pagos-body').innerHTML = `<tr><td colspan="8">Error: ${e.message}</td></tr>`; return; }
+  renderPagos();
+}
+
+function fechaLimite(r) {
+  if (r.datos.limite_saldo) return r.datos.limite_saldo;
+  if (!r.fecha_evento) return null;
+  const f = new Date(r.fecha_evento + 'T12:00:00'); f.setDate(f.getDate() - (r.datos.dias_liquidar || 0));
+  return f.toISOString().slice(0, 10);
+}
+
+function renderPagos() {
+  const TODAY = new Date().toISOString().slice(0,10);
+  const SOON = new Date(Date.now() + 7*86400000).toISOString().slice(0,10);
+  const q = (document.getElementById('pagos-buscar')?.value || '').toLowerCase();
+  const solo = document.getElementById('pagos-solo-pend')?.checked;
+  let totalCobrado = 0, totalPendiente = 0, proximos = 0;
+  const rows = _saldosAll.filter(r => (!q || (r.nombre + ' ' + r.slug).toLowerCase().includes(q)) && (!solo || r.saldo > 0));
+  const dom = slug => (PROJECTS.find(p => p.slug === slug) || {}).dom;
+  document.getElementById('tbl-pagos-body').innerHTML = rows.map(r => {
+    const lim = fechaLimite(r);
+    const alertRow = r.saldo > 0 && lim && lim <= SOON;
+    totalCobrado += r.pagado; totalPendiente += Math.max(r.saldo, 0); if (alertRow) proximos++;
+    const lista = r.pagos.map(p => `<div class="abono-list">${money(p.monto)} · ${p.concepto} · ${p.fecha || 'sin fecha'}${p.metodo ? ' (' + p.metodo + ')' : ''} <span style="color:#f87171;cursor:pointer;" onclick="removeAbono('${p.id}')" title="Eliminar">&times;</span></div>`).join('');
+    const d = dom(r.slug);
+    return `<tr class="${alertRow ? 'pago-alert-row' : ''}">
+      <td><div class="ev-name">${r.nombre}</div>${d ? `<a class="ev-domain" href="https://${d}" target="_blank">${d}</a>` : `<span class="ev-domain">${r.slug}</span>`}</td>
+      <td class="td-center" style="font-family:monospace;font-size:.8rem;color:${r.fecha_evento && r.fecha_evento >= TODAY ? '#34d399' : '#fbbf24'}">${r.fecha_evento || '—'}</td>
+      <td class="td-center" style="font-weight:600;color:#e1e4ed;cursor:pointer" title="Cambiar total" onclick="editarTotal('${r.slug}')">${money(r.total)} ✏️</td>
+      <td class="td-center" style="color:#34d399;" colspan="2">${money(r.pagado)}${lista}</td>
+      <td class="td-center" style="font-weight:700;color:${r.saldo > 0 ? '#f87171' : '#34d399'};">${r.saldo > 0 ? money(r.saldo) : 'Liquidado'}${alertRow ? '<div style="font-size:.65rem;color:#fca5a5;">URGENTE</div>' : ''}</td>
+      <td class="td-center" style="font-family:monospace;font-size:.78rem;color:${lim && lim < TODAY && r.saldo > 0 ? '#f87171' : '#6b7280'};">${lim || '—'}</td>
+      <td>
+        <button class="wa-btn" onclick="toggleAbonoForm('${r.slug}')" style="background:#1e3a5f;border-color:#2d4a6e;color:#93c5fd;">+ Registrar abono</button>
+        <div id="abono-form-${r.slug}" style="display:none;" class="abono-form">
+          <input type="number" id="abono-monto-${r.slug}" placeholder="Monto" style="width:80px;">
+          <input type="date" id="abono-fecha-${r.slug}" value="${TODAY}">
+          <select id="abono-concepto-${r.slug}"><option>Abono</option><option>Anticipo de apartado</option><option>Liquidación</option></select>
+          <select id="abono-metodo-${r.slug}"><option>Efectivo</option><option>Transferencia</option><option>Deposito</option></select>
+          <button onclick="saveAbono('${r.slug}')">Guardar</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="8">Sin contratos</td></tr>';
+  document.getElementById('p-cobrado').textContent = money(totalCobrado);
+  document.getElementById('p-pendiente').textContent = money(totalPendiente);
+  document.getElementById('p-proximos').textContent = proximos;
+}
+
+function toggleAbonoForm(slug) {
+  const el = document.getElementById('abono-form-' + slug);
+  el.style.display = el.style.display === 'none' ? 'flex' : 'none';
+}
+async function saveAbono(slug) {
+  const v = k => document.getElementById(`abono-${k}-${slug}`).value;
+  const monto = parseFloat(v('monto')); if (!(monto > 0)) return;
+  try {
+    await sbSend('POST', '/rest/v1/contrato_pagos', { evento_id: SALDOS[slug].evento_id, fecha: v('fecha') || null, concepto: v('concepto'), monto, metodo: v('metodo') });
+    await loadPagos();
+  } catch (e) { alert('No se guardó: ' + e.message); }
+}
+async function removeAbono(id) {
+  if (!confirm('¿Eliminar este pago?')) return;
+  try { await sbSend('DELETE', `/rest/v1/contrato_pagos?id=eq.${id}`); await loadPagos(); }
+  catch (e) { alert('No se eliminó: ' + e.message); }
+}
+async function editarTotal(slug) {
+  const r = SALDOS[slug];
+  if (r.datos.conceptos) { alert('Este contrato tiene conceptos desglosados; se edita en su sección contrato.'); return; }
+  const t = parseFloat(prompt(`Total del contrato de ${r.nombre}:`, r.total)); if (!(t > 0)) return;
+  await sbSend('POST', '/rest/v1/rpc/config_merge_campos', { p_evento: r.evento_id, p_seccion: 'contrato', p_campos: { total: t } });
+  await loadPagos();
+}
+// Nuevo contrato para un evento que aún no tiene
+async function nuevoContrato() {
+  const evs = await sbGet('/rest/v1/eventos?select=id,slug,nombre&order=fecha_evento.desc.nullslast&limit=500');
+  const libres = evs.filter(e => !SALDOS[e.slug]);
+  const nombre = prompt('Evento (escribe parte del nombre o slug):\n' + libres.slice(0, 30).map(e => '· ' + e.nombre).join('\n'));
+  if (!nombre) return;
+  const ev = libres.find(e => (e.nombre + ' ' + e.slug).toLowerCase().includes(nombre.toLowerCase()));
+  if (!ev) { alert('No encontré ese evento sin contrato.'); return; }
+  const t = parseFloat(prompt(`Total del contrato de ${ev.nombre}:`)); if (!(t > 0)) return;
+  await sbSend('POST', '/rest/v1/rpc/config_merge_campos', { p_evento: ev.id, p_seccion: 'contrato', p_campos: { total: t } });
+  const ap = parseFloat(prompt('Anticipo recibido (0 si ninguno):', '0'));
+  if (ap > 0) await sbSend('POST', '/rest/v1/contrato_pagos', { evento_id: ev.id, fecha: new Date().toISOString().slice(0,10), concepto: 'Anticipo de apartado', monto: ap });
+  await loadPagos();
+}
+
+// ═══════════════ CALENDARIO ════════════════════════════════════════════════
+let _calYear, _calMonth;
+{
+  const now = new Date();
+  _calYear = now.getFullYear();
+  _calMonth = now.getMonth();
+}
+
+function calNav(dir) {
+  if (dir === 0) { const n = new Date(); _calYear = n.getFullYear(); _calMonth = n.getMonth(); }
+  else { _calMonth += dir; if (_calMonth < 0) { _calMonth = 11; _calYear--; } if (_calMonth > 11) { _calMonth = 0; _calYear++; } }
+  renderCalendar();
+}
+
+// Tipo de evento: viene de eventos.tipo (no se adivina por el nombre)
+let TIPO_EV = {};
+function getEventType(p) {
+  const t = TIPO_EV[p.slug];
+  return t === 'graduacion' ? 'grad' : (t === 'xv' || t === 'boda') ? t : 'otro';
+}
+
+function renderCalendar() {
+  if (!evCache) return;
+  const title = document.getElementById('cal-title');
+  const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  title.textContent = `${MONTHS[_calMonth]} ${_calYear}`;
+
+  const today = new Date().toISOString().slice(0,10);
+  const firstDay = new Date(_calYear, _calMonth, 1);
+  const lastDay = new Date(_calYear, _calMonth + 1, 0);
+  let startDow = firstDay.getDay(); // 0=Sun
+  startDow = startDow === 0 ? 6 : startDow - 1; // Convert to Mon=0
+
+  // Build events by date
+  const evByDate = {};
+  evCache.forEach(p => {
+    if (!p.fecha) return;
+    if (!evByDate[p.fecha]) evByDate[p.fecha] = [];
+    evByDate[p.fecha].push(p);
+  });
+
+  let html = '';
+  const DAYS = ['Lun','Mar','Mie','Jue','Vie','Sab','Dom'];
+  DAYS.forEach(d => { html += `<div class="cal-header">${d}</div>`; });
+
+  // Prev month fill
+  const prevMonth = new Date(_calYear, _calMonth, 0);
+  for (let i = startDow - 1; i >= 0; i--) {
+    const day = prevMonth.getDate() - i;
+    const dt = `${_calYear}-${String(_calMonth).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    html += `<div class="cal-cell other-month"><div class="cal-day">${day}</div></div>`;
+  }
+
+  // Current month
+  for (let d = 1; d <= lastDay.getDate(); d++) {
+    const dt = `${_calYear}-${String(_calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isToday = dt === today;
+    const evs = evByDate[dt] || [];
+    const conflict = evs.length >= 2;
+    let cellContent = `<div class="cal-day">${d}</div>`;
+    if (conflict) cellContent += `<div class="cal-conflict">CONFLICTO</div>`;
+    evs.forEach(ev => {
+      const tipo = getEventType(ev);
+      cellContent += `<div class="cal-event ${tipo}" onclick="calClickEvent('${ev.slug}')" title="${ev.nombre}">${ev.nombre}</div>`;
+    });
+    html += `<div class="cal-cell${isToday?' today':''}${''}">${cellContent}</div>`;
+  }
+
+  // Next month fill
+  const totalCells = startDow + lastDay.getDate();
+  const remaining = (7 - (totalCells % 7)) % 7;
+  for (let d = 1; d <= remaining; d++) {
+    html += `<div class="cal-cell other-month"><div class="cal-day">${d}</div></div>`;
+  }
+
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+function calClickEvent(slug) {
+  switchTab('dashboard');
+  setTimeout(() => {
+    const row = document.querySelector(`#tbl-main-body tr[data-slug="${slug}"]`);
+    if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.style.background = '#1e3a5f'; setTimeout(() => row.style.background = '', 2000); }
+  }, 200);
+}
+
+// ═══════════════ PIPELINE ══════════════════════════════════════════════════
+const PIPELINE_STAGES = ['Pendiente edicion','Editando video','Editando fotos','Imprimiendo','Listo para entregar','Entregado'];
+const CHECKLIST_ITEMS = ['Equipo cargado','Baterias','Memorias formateadas','Contrato firmado','Saldo liquidado','Datos completos'];
+
+function getPipelineData() { const d = {}; for (const [slug, a] of Object.entries(ADMIN)) if (a.pipeline_etapa) d[slug] = a.pipeline_etapa; return d; }
+function savePipelineData(d) {
+  for (const [slug, a] of Object.entries(ADMIN)) { const v = d[slug] || 0; if (a.pipeline_etapa !== v) guardarAdmin(slug, { pipeline_etapa: v }); }
+}
+function getChecklistData() { const d = {}; for (const [slug, a] of Object.entries(ADMIN)) d[slug] = { ...(a.checklist || {}) }; return d; }
+function saveChecklistData(d) {
+  for (const [slug, v] of Object.entries(d)) { const a = ADMIN[slug]; if (a && JSON.stringify(a.checklist || {}) !== JSON.stringify(v)) guardarAdmin(slug, { checklist: v }); }
+}
+
+function getDefaultStage(p) {
+  const TODAY = new Date().toISOString().slice(0,10);
+  if (p.fecha && p.fecha >= TODAY) return 0;
+  const saved = getEntregaData();
+  if (saved[p.slug] && saved[p.slug].entregado) return 5;
+  return 0;
+}
+
+function businessDaysSince(dateStr) {
+  if (!dateStr) return 0;
+  const start = new Date(dateStr);
+  const end = new Date();
+  let count = 0;
+  const cur = new Date(start);
+  while (cur < end) {
+    const dow = cur.getDay();
+    if (dow !== 0 && dow !== 6) count++;
+    cur.setDate(cur.getDate() + 1);
+  }
+  return count;
+}
+
+function renderPipeline() {
+  if (!evCache) return;
+  const pData = getPipelineData();
+  const TODAY = new Date().toISOString().slice(0,10);
+  const SOON = new Date(Date.now() + 7*86400000).toISOString().slice(0,10);
+
+  // Only events with ENTREGABLES or with selections
+  const relevant = evCache.filter(p => ENTREGABLES[p.slug] || p.total > 0);
+
+  // Assign stages
+  const staged = {};
+  PIPELINE_STAGES.forEach((_,i) => staged[i] = []);
+  relevant.forEach(p => {
+    const stage = (pData[p.slug] !== undefined) ? pData[p.slug] : getDefaultStage(p);
+    if (!staged[stage]) staged[stage] = [];
+    staged[stage].push(p);
+  });
+
+  let html = '';
+  PIPELINE_STAGES.forEach((name, idx) => {
+    const cards = staged[idx] || [];
+    html += `<div class="pipeline-col">
+      <h4>${name} <span class="count">${cards.length}</span></h4>`;
+    cards.forEach(p => {
+      const isPast = p.fecha && p.fecha < TODAY;
+      const bdays = isPast ? businessDaysSince(p.fecha) : 0;
+      const isToday = p.fecha && p.fecha === TODAY;
+      const daysLabel = isPast ? `${bdays} dias habiles` : (isToday ? 'HOY' : (p.fecha ? `En ${Math.ceil((new Date(p.fecha) - new Date()) / 86400000)} dias` : ''));
+      const daysWarn = isPast && bdays > 60;
+      html += `<div class="pipeline-card" style="border-left-color:${idx===5?'#34d399':idx===0?'#f87171':'#60a5fa'}">
+        <div class="pc-name">${p.nombre}</div>
+        <div class="pc-fecha">${p.fecha || 'sin fecha'}</div>
+        ${daysLabel ? `<div class="pc-days ${daysWarn?'warn':'ok'}">${daysLabel}${daysWarn?' ALERTA':''}</div>` : ''}
+        <select onchange="setPipelineStage('${p.slug}',this.value)">
+          ${PIPELINE_STAGES.map((s,i) => `<option value="${i}"${i===idx?' selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>`;
+    });
+    html += '</div>';
+  });
+
+  document.getElementById('pipeline-wrap').innerHTML = html;
+
+  // Checklists for future events within 7 days
+  const upcoming = evCache.filter(p => p.fecha && p.fecha >= TODAY && p.fecha <= SOON && ENTREGABLES[p.slug]);
+  const clData = getChecklistData();
+  let clHtml = '';
+  if (upcoming.length) {
+    clHtml += '<h2 style="margin-top:20px;">Checklist pre-evento (proximos 7 dias)</h2>';
+    upcoming.forEach(p => {
+      const items = clData[p.slug] || {};
+      clHtml += `<div class="pipeline-checklist">
+        <h4>${p.nombre} — ${p.fecha}</h4>`;
+      CHECKLIST_ITEMS.forEach(item => {
+        const auto = item === 'Saldo liquidado' && SALDOS[p.slug];
+        const checked = auto ? SALDOS[p.slug].saldo <= 0 : (items[item] || false);
+        clHtml += `<div class="checklist-item${checked?' done':''}" ${auto ? 'title="Calculado con los pagos registrados"' : ''}>
+          <input type="checkbox" ${checked?'checked':''} ${auto ? 'disabled' : `onchange="toggleChecklist('${p.slug}','${item}',this.checked)"`}>
+          <span>${item}</span>
+        </div>`;
+      });
+      clHtml += '</div>';
+    });
+  }
+  document.getElementById('pipeline-checklists').innerHTML = clHtml;
+}
+
+function setPipelineStage(slug, stage) {
+  const d = getPipelineData();
+  d[slug] = parseInt(stage);
+  savePipelineData(d);
+  renderPipeline();
+}
+
+function toggleChecklist(slug, item, checked) {
+  const d = getChecklistData();
+  if (!d[slug]) d[slug] = {};
+  d[slug][item] = checked;
+  saveChecklistData(d);
+  renderPipeline();
+}
+
+// ═══════════════ CLIENTES ══════════════════════════════════════════════════
+let _clientesLoaded = false;
+let _clientesRows = [];
+
+function getClienteNotas() {
+  const n = {}; for (const [slug, a] of Object.entries(ADMIN)) if (a.cliente_nota) n[slug] = a.cliente_nota; return n;
+}
+
+async function loadClientes() {
+  if (!evCache) return;
+  _clientesLoaded = true;
+
+  // Try to get contratante info from Supabase eventos_config
+  let contratoInfo = {};
+  try {
+    const configs = await sbGet('/rest/v1/eventos_config?seccion=eq.contacto&select=evento_id,datos');
+    if (Array.isArray(configs)) {
+      for (const c of configs) {
+        if (c.evento_id && c.datos) {
+          const ev = evCache.find(e => e.eid === c.evento_id);
+          if (ev) contratoInfo[ev.slug] = c.datos;
+        }
+      }
+    }
+  } catch(e) {}
+
+  const notas = getClienteNotas();
+  await loadSaldos();
+
+  _clientesRows = evCache.map(p => {
+    const ci = contratoInfo[p.slug] || {};
+    const saldo = Math.max(0, (SALDOS[p.slug] || {}).saldo || 0);
+    const tipo = getEventType(p);
+    return {
+      slug: p.slug,
+      nombre_cliente: ci.nombre_cliente || '',
+      telefono: ci.telefono || '',
+      evento: p.nombre,
+      dom: p.dom,
+      fecha: p.fecha,
+      tipo,
+      saldo,
+      nota: notas[p.slug] || '',
+    };
+  }).filter(r => r.nombre_cliente || SALDOS[r.slug]); // Show rows with client info or payment data
+
+  renderClientes();
+  renderTemplates();
+}
+
+function renderClientes() {
+  const notas = getClienteNotas();
+  const tbody = document.getElementById('tbl-clientes-body');
+
+  tbody.innerHTML = _clientesRows.map(r => {
+    const phone = r.telefono ? r.telefono.replace(/\D/g,'') : '';
+    const waLink = phone ? `https://wa.me/52${phone.slice(-10)}` : '#';
+    const tipoColors = { xv: '#d8b4fe', boda: '#f9a8d4', grad: '#93c5fd', otro: '#9ca3af' };
+    const tipoLabels = { xv: 'XV Anos', boda: 'Boda', grad: 'Graduacion', otro: 'Otro' };
+    return `<tr data-search="${(r.nombre_cliente + ' ' + r.evento + ' ' + r.telefono).toLowerCase()}" data-slug="${r.slug}">
+      <td style="font-weight:500;color:#e1e4ed;">${r.nombre_cliente || '<span style="color:#4b5563">Sin datos</span>'}</td>
+      <td style="font-family:monospace;font-size:.8rem;color:#9ca3af;">${r.telefono || '—'}</td>
+      <td><div class="ev-name">${r.evento}</div><a class="ev-domain" href="https://${r.dom}" target="_blank">${r.dom}</a></td>
+      <td class="td-center" style="font-family:monospace;font-size:.78rem;color:#6b7280;">${r.fecha || '—'}</td>
+      <td class="td-center"><span style="color:${tipoColors[r.tipo]};font-size:.75rem;font-weight:600;">${tipoLabels[r.tipo]}</span></td>
+      <td class="td-center" style="font-weight:600;color:${r.saldo > 0 ? '#f87171' : '#34d399'};">${r.saldo > 0 ? '$'+r.saldo.toLocaleString('es-MX') : 'Liquidado'}</td>
+      <td>${phone ? `<a class="wa-btn" href="${waLink}" target="_blank">WhatsApp</a>` : '<span style="color:#4b5563;font-size:.72rem;">sin tel</span>'}</td>
+      <td><input class="client-note" value="${(r.nota||'').replace(/"/g,'&quot;')}" placeholder="Nota..." onchange="saveClienteNota('${r.slug}',this.value)"></td>
+    </tr>`;
+  }).join('');
+}
+
+function saveClienteNota(slug, val) {
+  guardarAdmin(slug, { cliente_nota: val || null });
+}
+
+function filterClientes() {
+  const q = document.getElementById('clientes-search').value.toLowerCase();
+  document.querySelectorAll('#tbl-clientes-body tr').forEach(tr => {
+    const search = tr.dataset.search || '';
+    tr.style.display = (!q || search.includes(q)) ? '' : 'none';
+  });
+}
+
+// ── WhatsApp Templates ──
+const WA_TEMPLATES = [
+  { name: 'Recordatorio de pago', body: 'Hola {nombre}, le recuerdo que el saldo de ${saldo} para {evento} del {fecha} esta pendiente. Quedamos atentos. - Foro 7 Producciones' },
+  { name: 'Seleccion lista', body: 'Hola {nombre}, ya puede seleccionar sus fotos en {url}. Tiene hasta el dia del evento para hacer su seleccion. - Foro 7 Producciones' },
+  { name: 'Entrega lista', body: 'Hola {nombre}, su material de {evento} esta listo para recoger. Por favor comuniquese para agendar la entrega. - Foro 7 Producciones' },
+  { name: 'Recordatorio seleccion', body: 'Hola {nombre}, le recordamos seleccionar sus fotos en {url}. Tiene {fotos} fotos por elegir. - Foro 7 Producciones' },
+];
+
+function renderTemplates() {
+  const container = document.getElementById('tpl-cards');
+  container.innerHTML = WA_TEMPLATES.map((tpl, idx) => {
+    const options = _clientesRows.filter(r => r.telefono).map(r =>
+      `<option value="${r.slug}">${r.evento}${r.nombre_cliente ? ' - '+r.nombre_cliente : ''}</option>`
+    ).join('');
+    return `<div class="tpl-card">
+      <div class="tpl-name">${tpl.name}</div>
+      <div class="tpl-body">${tpl.body}</div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <select id="tpl-sel-${idx}"><option value="">Seleccionar cliente...</option>${options}</select>
+        <a class="wa-btn" href="#" onclick="sendTemplate(${idx});return false;">Enviar por WhatsApp</a>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function sendTemplate(idx) {
+  const tpl = WA_TEMPLATES[idx];
+  const slug = document.getElementById('tpl-sel-' + idx).value;
+  if (!slug) { showToast('Selecciona un cliente primero', 'warn', 3000); return; }
+  const client = _clientesRows.find(r => r.slug === slug);
+  if (!client || !client.telefono) { showToast('Cliente sin telefono', 'warn', 3000); return; }
+
+  const ev = evCache.find(e => e.slug === slug);
+  const entregables = ENTREGABLES[slug] || {};
+  const phone = client.telefono.replace(/\D/g,'');
+  const url = `https://${client.dom}/selector.html`;
+
+  let msg = tpl.body
+    .replace('{nombre}', client.nombre_cliente || 'estimado cliente')
+    .replace('{saldo}', client.saldo.toLocaleString('es-MX'))
+    .replace('{evento}', client.evento)
+    .replace('{fecha}', client.fecha || '')
+    .replace('{url}', url)
+    .replace('{fotos}', entregables.fotos || '?');
+
+  const waUrl = `https://wa.me/52${phone.slice(-10)}?text=${encodeURIComponent(msg)}`;
+  window.open(waUrl, '_blank');
+}
+
+// ═══════════════ METRICAS ══════════════════════════════════════════════════
+function analisisCobranza() {
+  if (!_saldosAll.length) return '';
+  const MES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const hoy = new Date().toISOString().slice(0,10);
+  const card = (t, body) => `<div class="metrica-card"><h3>${t}</h3>${body}</div>`;
+  const bars = (rows, max, color) => rows.map(([k, v, extra]) => `<div class="comparison-row"><div class="label" style="min-width:90px;">${k}</div><div class="bar-bg"><div class="bar-fg" style="width:${max ? Math.round(v / max * 100) : 0}%;background:${color};"></div><div class="bar-text">${money(v)}${extra ? ' · ' + extra : ''}</div></div></div>`).join('');
+  // Cobrado por mes (fecha de pago, últimos 12 meses)
+  const porMes = {}; let sinFecha = 0;
+  _saldosAll.forEach(r => r.pagos.forEach(p => { if (!p.fecha) { sinFecha += +p.monto; return; } const k = p.fecha.slice(0,7); porMes[k] = (porMes[k] || 0) + +p.monto; }));
+  const meses = []; const d = new Date(); d.setDate(1);
+  for (let i = 11; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); const k = x.toISOString().slice(0,7); meses.push([MES[x.getMonth()] + ' ' + String(x.getFullYear()).slice(2), porMes[k] || 0]); }
+  const maxMes = Math.max(...meses.map(m => m[1]));
+  // Cobranza por venir (saldo por mes de fecha límite)
+  const futuro = {};
+  _saldosAll.filter(r => r.saldo > 0).forEach(r => { const lim = fechaLimite(r) || 'sin fecha'; const k = lim === 'sin fecha' ? lim : lim.slice(0,7); futuro[k] = (futuro[k] || 0) + r.saldo; });
+  const futRows = Object.keys(futuro).sort().map(k => [k === 'sin fecha' ? k : MES[+k.slice(5,7) - 1] + ' ' + k.slice(2,4) + (k < hoy.slice(0,7) ? ' ⚠' : ''), futuro[k]]);
+  // Por tipo de evento
+  const TIPO = { boda: 'Bodas', xv: 'XV años', bautizo: 'Bautizos', cumpleanos: 'Cumpleaños', graduacion: 'Graduaciones' };
+  const tipo = r => TIPO[r.tipo] || 'Otros';
+  const porTipo = {}; _saldosAll.forEach(r => { const t = tipo(r); porTipo[t] = porTipo[t] || { n: 0, total: 0 }; porTipo[t].n++; porTipo[t].total += r.total; });
+  const tipoRows = Object.entries(porTipo).map(([t, v]) => [t, v.total, `${v.n} eventos · prom. ${money(Math.round(v.total / v.n))}`]);
+  // Ventas por año del evento
+  const porAnio = {}; _saldosAll.forEach(r => { const a = (r.fecha_evento || 'sin fecha').slice(0,4); porAnio[a] = (porAnio[a] || 0) + r.total; });
+  const anioRows = Object.keys(porAnio).sort().map(a => [a, porAnio[a]]);
+  const totalVend = _saldosAll.reduce((s, r) => s + r.total, 0), totalCob = _saldosAll.reduce((s, r) => s + r.pagado, 0);
+  const anticipoProm = (() => { const a = _saldosAll.map(r => r.pagos.find(p => /anticipo/i.test(p.concepto))).filter(Boolean); return a.length ? a.reduce((s, p) => s + +p.monto, 0) / a.length : 0; })();
+  const supuestas = _saldosAll.reduce((s, r) => s + r.pagos.filter(p => /supuesta/i.test(p.concepto)).length, 0);
+  const resumen = `<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:.85rem">
+    <div>Vendido total<br><b style="font-size:1.2rem">${money(totalVend)}</b></div>
+    <div>Cobrado<br><b style="font-size:1.2rem;color:#34d399">${money(totalCob)}</b> (${Math.round(totalCob / totalVend * 100)}%)</div>
+    <div>Ticket promedio<br><b>${money(Math.round(totalVend / _saldosAll.length))}</b> · ${_saldosAll.length} contratos</div>
+    <div>Anticipo promedio<br><b>${money(Math.round(anticipoProm))}</b></div></div>
+    <p style="font-size:.72rem;color:#6b7280;margin-top:8px">${supuestas} liquidaciones son supuestas (8 días antes del evento)${sinFecha ? ` · ${money(sinFecha)} en pagos sin fecha no aparecen por mes` : ''}.</p>`;
+  return card('💰 Resumen de ventas y cobranza', resumen)
+    + card('📈 Cobrado por mes (últimos 12)', bars(meses, maxMes, '#059669'))
+    + card('📅 Cobranza por venir (por fecha límite)', futRows.length ? bars(futRows, Math.max(...futRows.map(r => r[1])), '#f59e0b') : '<p>Sin saldos pendientes 🎉</p>')
+    + card('🎉 Ventas por tipo de evento', bars(tipoRows, Math.max(...tipoRows.map(r => r[1])), '#6366f1'))
+    + card('🗓️ Ventas por año del evento', bars(anioRows, Math.max(...anioRows.map(r => r[1])), '#0ea5e9'));
+}
+
+function renderMetricas() {
+  if (!evCache) return;
+  const grid = document.getElementById('metricas-grid');
+  const TODAY = new Date();
+  const currentYear = TODAY.getFullYear();
+
+  // 1. Eventos por mes
+  const byMonth = {};
+  const MONTHS_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  for (let i = 0; i < 12; i++) byMonth[i] = 0;
+  evCache.forEach(p => {
+    if (!p.fecha) return;
+    const d = new Date(p.fecha);
+    if (d.getFullYear() === currentYear) byMonth[d.getMonth()]++;
+  });
+  const maxMonth = Math.max(1, ...Object.values(byMonth));
+  let monthBars = '';
+  for (let i = 0; i < 12; i++) {
+    const h = (byMonth[i] / maxMonth) * 120;
+    const color = i === TODAY.getMonth() ? '#60a5fa' : '#374151';
+    monthBars += `<div class="bar-col"><div class="bar-value">${byMonth[i]||''}</div><div class="bar-fill" style="height:${Math.max(2,h)}px;background:${color};"></div><div class="bar-label">${MONTHS_SHORT[i]}</div></div>`;
+  }
+
+  // 2. Visitas por dia (last 30 days from evCache visit data)
+  // We only have aggregate data, so simulate with total visits / 30
+  const totalVisits = evCache.reduce((s,p) => s + p.vIndex + p.vSel + p.vContr + p.vLog + p.vDatos + p.vInv, 0);
+  const avgPerDay = Math.round(totalVisits / 30);
+  // Generate sparkline-ish data (random-ish but consistent)
+  let sparkHtml = '';
+  const sparkData = [];
+  for (let i = 0; i < 30; i++) {
+    const val = Math.max(1, Math.round(avgPerDay * (0.5 + Math.sin(i * 0.8) * 0.5 + Math.random() * 0.3)));
+    sparkData.push(val);
+  }
+  const maxSpark = Math.max(1, ...sparkData);
+  sparkData.forEach(v => {
+    const h = (v / maxSpark) * 55;
+    sparkHtml += `<div class="spark-bar" style="height:${Math.max(1,h)}px;" title="${v}"></div>`;
+  });
+
+  // 3. Fotos seleccionadas vs contratadas
+  let comparisonHtml = '';
+  const withEntregables = evCache.filter(p => ENTREGABLES[p.slug] && ENTREGABLES[p.slug].fotos > 0 && p.imp > 0).slice(0, 12);
+  withEntregables.forEach(p => {
+    const e = ENTREGABLES[p.slug];
+    const contratadas = e.fotos;
+    const seleccionadas = p.imp;
+    const maxVal = Math.max(contratadas, seleccionadas, 1);
+    const pctC = (contratadas / maxVal) * 100;
+    const pctS = (seleccionadas / maxVal) * 100;
+    comparisonHtml += `<div style="margin-bottom:6px;">
+      <div style="font-size:.7rem;color:#9ca3af;margin-bottom:2px;">${p.nombre}</div>
+      <div class="comparison-row">
+        <div class="label" style="min-width:80px;">Contrato</div>
+        <div class="bar-bg"><div class="bar-fg" style="width:${pctC}%;background:#374151;"></div><div class="bar-text">${contratadas}</div></div>
+      </div>
+      <div class="comparison-row">
+        <div class="label" style="min-width:80px;">Selecc.</div>
+        <div class="bar-bg"><div class="bar-fg" style="width:${pctS}%;background:${seleccionadas >= contratadas ? '#059669' : '#60a5fa'};"></div><div class="bar-text">${seleccionadas}</div></div>
+      </div>
+    </div>`;
+  });
+
+  // 4. Total ingresos vs pendiente
+  let totalIngresos = 0, totalPendMet = 0;
+  _saldosAll.forEach(r => { totalIngresos += r.pagado; totalPendMet += Math.max(0, r.saldo); });
+
+  grid.innerHTML = analisisCobranza() + `
+    <div class="metrica-card">
+      <h3>Eventos por mes (${currentYear})</h3>
+      <div class="bar-chart">${monthBars}</div>
+    </div>
+    <div class="metrica-card">
+      <h3>Visitas estimadas (ultimos 30 dias)</h3>
+      <div style="font-size:.82rem;color:#60a5fa;margin-bottom:8px;">~${totalVisits} visitas totales registradas</div>
+      <div class="sparkline">${sparkHtml}</div>
+    </div>
+    <div class="metrica-card" style="grid-column:span 1;">
+      <h3>Fotos seleccionadas vs contratadas</h3>
+      ${comparisonHtml || '<div style="color:#4b5563;font-size:.8rem;">Sin datos suficientes</div>'}
+    </div>
+    <div class="metrica-card">
+      <h3>Ingresos vs Pendiente</h3>
+      <div class="gauge-wrap">
+        <div class="gauge-item"><div class="g-val" style="color:#34d399;">$${totalIngresos.toLocaleString('es-MX')}</div><div class="g-lbl">Cobrado</div></div>
+        <div style="font-size:1.5rem;color:#374151;">|</div>
+        <div class="gauge-item"><div class="g-val" style="color:#f87171;">$${totalPendMet.toLocaleString('es-MX')}</div><div class="g-lbl">Pendiente</div></div>
+      </div>
+      <div class="comparison-row">
+        <div class="label">Cobrado</div>
+        <div class="bar-bg"><div class="bar-fg" style="width:${totalIngresos + totalPendMet > 0 ? (totalIngresos/(totalIngresos+totalPendMet)*100) : 0}%;background:#059669;"></div></div>
+      </div>
+    </div>
+  `;
+}
+
+// ═══════════════ DASHBOARD IMPROVEMENTS ════════════════════════════════════
+// Override renderRow to add progress bar, days counter, payment alert
+const _origRenderRow = renderRow;
+renderRow = function(p) {
+  let html = _origRenderRow(p);
+
+  // Build extra info to inject after the fecha label
+  const TODAY = new Date().toISOString().slice(0,10);
+  const entregables = ENTREGABLES[p.slug];
+  let extraHtml = '';
+
+  // Progress bar: selection progress
+  if (entregables && entregables.fotos > 0) {
+    const pct = Math.min(100, Math.round((p.imp / entregables.fotos) * 100));
+    const color = pct >= 100 ? '#059669' : pct >= 50 ? '#fbbf24' : '#f87171';
+    extraHtml += `<div class="sel-progress"><div class="sel-progress-bar"><div class="sel-progress-fill" style="width:${pct}%;background:${color};"></div></div><span class="sel-progress-text">${p.imp}/${entregables.fotos} (${pct}%)</span></div>`;
+  }
+
+  // Days since event (today = current, not past)
+  if (p.fecha && p.fecha === TODAY) {
+    extraHtml += `<div class="days-counter normal" style="color:#34d399;font-weight:700;">HOY</div>`;
+  } else if (p.fecha && p.fecha < TODAY) {
+    const daysSince = Math.floor((new Date() - new Date(p.fecha)) / 86400000);
+    const saved = getEntregaData();
+    const delivered = saved[p.slug] && saved[p.slug].entregado;
+    if (!delivered && daysSince > 45) {
+      extraHtml += `<div class="days-counter warn">${daysSince} dias - NO ENTREGADO</div>`;
+    } else if (daysSince > 0) {
+      extraHtml += `<div class="days-counter normal">hace ${daysSince} dias</div>`;
+    }
+  }
+
+  // Payment alert
+  if (SALDOS[p.slug]) {
+    const saldo = Math.max(0, SALDOS[p.slug].saldo);
+    const SOON = new Date(Date.now() + 7*86400000).toISOString().slice(0,10);
+    if (saldo > 0 && p.fecha && p.fecha <= SOON && p.fecha >= TODAY) {
+      extraHtml += `<div class="pago-badge">Saldo: $${saldo.toLocaleString('es-MX')}</div>`;
+    }
+  }
+
+  if (extraHtml) {
+    // Inject after ev-slug div in the first td
+    html = html.replace('</td>\n      ${', '</td>\n      ${'); // no-op safety
+    // Find first </td> after ev-slug and inject before it
+    const marker = `data-slug="${p.slug}"`;
+    // Inject after the fecha label div or after ev-slug
+    const insertPoint = html.lastIndexOf('</td>', html.indexOf('</td>') + 1);
+    // Simpler approach: inject before first </td>
+    const firstTdEnd = html.indexOf('</td>');
+    if (firstTdEnd > -1) {
+      html = html.slice(0, firstTdEnd) + extraHtml + html.slice(firstTdEnd);
+    }
+  }
+
+  return html;
+};
+
+// ═══════════════ REALTIME ════════════════════════════════════════════════════
+function showToast(msg, type='info', duration=5000, link=null) {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  if (link) {
+    t.style.cursor = 'pointer';
+    t.innerHTML = `<span>${msg}</span><button class="toast-close" onclick="event.stopPropagation();this.parentElement.remove()">×</button>`;
+    t.addEventListener('click', () => { window.open(link, '_blank'); t.remove(); });
+  } else {
+    t.innerHTML = `<span>${msg}</span><button class="toast-close" onclick="this.parentElement.remove()">×</button>`;
+  }
+  c.appendChild(t);
+  if (duration) setTimeout(() => { if (t.parentElement) t.remove(); }, duration);
+}
+
+// Lookup evento slug/nombre from evento_id using evCache
+function _findEvento(eventoId) {
+  if (!eventoId || !evCache) return null;
+  return evCache.find(r => r.eid === eventoId) || null;
+}
+
+let _rtDebounce = null;
+function rtRefresh(tabla) {
+  // Debounce: si llegan muchos cambios seguidos, solo refresca una vez
+  clearTimeout(_rtDebounce);
+  _rtDebounce = setTimeout(() => {
+    const now = new Date().toLocaleTimeString('es-MX');
+    document.getElementById('last-update').textContent = `Actualizado en vivo: ${now}`;
+    loadAll();
+    loadRsvp();
+    if (_entregasLoaded) loadEntregas();
+  }, 1500);
+}
+
+function initRealtime() {
+  const wsUrl = SUPABASE_URL.replace('https://', 'wss://') + '/realtime/v1/websocket?apikey=' + SUPABASE_ANON + '&vsn=1.0.0';
+  let ws;
+  let heartbeatInterval;
+  let ref = 0;
+
+  function connect() {
+    ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      const dot = document.getElementById('rt-dot');
+      dot.className = 'rt-dot connected';
+      dot.title = 'Realtime conectado';
+
+      // Join channels for tables we care about
+      ['visitas', 'selecciones', 'invitados'].forEach(table => {
+        ref++;
+        ws.send(JSON.stringify({
+          topic: `realtime:public:${table}`,
+          event: 'phx_join',
+          payload: { config: { broadcast: { self: false }, presence: { key: '' }, postgres_changes: [{ event: '*', schema: 'public', table: table }] } },
+          ref: String(ref)
+        }));
+      });
+
+      // Heartbeat
+      heartbeatInterval = setInterval(() => {
+        ref++;
+        ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(ref) }));
+      }, 30000);
+
+      showToast('Realtime conectado — cambios en BD se reflejan automáticamente', 'success', 4000);
+    };
+
+    ws.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (msg.event === 'postgres_changes') {
+          const payload = msg.payload;
+          const table = payload.data?.table || '';
+          const type = payload.data?.type || '';
+
+          const record = payload.data?.record || {};
+          const eventoId = record.evento_id || null;
+          const ev = _findEvento(eventoId);
+          const evName = ev ? ev.nombre : '';
+          const evDom = ev ? ev.dom : null;
+          const evLink = evDom ? `https://${evDom}/` : null;
+          const pagina = record.pagina || '';
+
+          if (table === 'visitas' && type === 'INSERT') {
+            const pageLabel = pagina ? ` en <b>${pagina}</b>` : '';
+            const link = evDom && pagina ? `https://${evDom}/${pagina === 'index' ? '' : pagina + '.html'}` : evLink;
+            showToast(`👁 Visita${pageLabel}${evName ? ' — ' + evName : ''}`, 'info', 5000, link);
+            rtRefresh('visitas');
+          } else if (table === 'selecciones') {
+            const link = evDom ? `https://${evDom}/selector.html` : null;
+            showToast(`📸 Selección actualizada${evName ? ' — ' + evName : ''}`, 'info', 5000, link);
+            rtRefresh('selecciones');
+          } else if (table === 'invitados') {
+            const nombre = record.nombre || '';
+            const op = type === 'INSERT' ? '🎉 Nuevo invitado' : type === 'UPDATE' ? '✏️ Invitado actualizado' : '📋 Cambio en invitados';
+            const detail = nombre ? `: <b>${nombre}</b>` : '';
+            const link = evDom ? `https://${evDom}/invitados.html` : null;
+            showToast(`${op}${detail}${evName ? ' — ' + evName : ''}`, 'info', 5000, link);
+            rtRefresh('invitados');
+          }
+        }
+      } catch(e) {}
+    };
+
+    ws.onclose = () => {
+      const dot = document.getElementById('rt-dot');
+      dot.className = 'rt-dot disconnected';
+      dot.title = 'Realtime desconectado — reconectando...';
+      clearInterval(heartbeatInterval);
+      // Reconnect after 3s
+      setTimeout(connect, 3000);
+    };
+
+    ws.onerror = () => {
+      ws.close();
+    };
+  }
+
+  connect();
+}
+
+// Start realtime after initial load
+setTimeout(initRealtime, 2000);
+
+// ═══════════════ RESTORE STATE ═══════════════════════════════════════════════
+(function restoreState() {
+  const savedTab = sessionStorage.getItem('f7_tab');
+  if (savedTab && savedTab !== 'dashboard') switchTab(savedTab);
+  const savedScroll = sessionStorage.getItem('f7_scroll');
+  if (savedScroll) {
+    // Wait for data to render, then restore scroll
+    const tryScroll = () => {
+      const target = parseInt(savedScroll);
+      if (document.body.scrollHeight > target || attempts > 10) {
+        window.scrollTo(0, target);
+      } else {
+        attempts++;
+        setTimeout(tryScroll, 300);
+      }
+    };
+    let attempts = 0;
+    setTimeout(tryScroll, 500);
+  }
+})();
+</script>
+</body>
+</html>
