@@ -1888,12 +1888,14 @@ async function csOf() {
   const col = v => v == null ? '' : `color:${v >= 0 ? '#34d399' : '#f87171'}`;
   const card = (l, v, s) => `<div style="background:#1f2433;border:1px solid #2d3448;border-radius:10px;padding:10px 14px;min-width:150px"><div style="font-size:.72rem;color:#9ca3af">${l}</div><div style="font-size:1.15rem;font-weight:700">${v}</div>${s ? `<div style="font-size:.7rem;color:#6b7280">${s}</div>` : ''}</div>`;
   const cst = (c, h) => { const k = c.por_hora ? h : 1; return { per: c.c_personal * k, eq: c.c_equipo * k, ins: c.c_insumos * k, pr: c.precio_suelto * k }; };
+  let _tipoPrev = '';
   const paqHtml = paq.map(p => {
+    const hdr = p.tipo !== _tipoPrev ? `<h3 style="margin-top:18px">${p.tipo === 'servicio' ? 'Servicios sueltos' : 'Paquetes'}</h3>` : ''; _tipoPrev = p.tipo;
     const its = items.filter(i => i.paquete_id === p.id);
     const filas = its.map(i => { const c = C[i.concepto]; if (!c) return ''; const x = cst(c, p.horas);
       return `<tr><td style="${CS.td}">${csEsc(c.nombre)}${c.por_hora ? ` <small style="color:#6b7280">${p.horas} h</small>` : ''}</td><td style="${CS.td};text-align:right">${csM(Math.round(x.per))}</td><td style="${CS.td};text-align:right">${csM(Math.round(x.eq))}</td><td style="${CS.td};text-align:right">${csM(Math.round(x.ins))}</td><td style="${CS.td};text-align:right">${csM(x.pr)}</td><td style="${CS.td}"><a href="#" onclick="csDel('oferta_items',${i.id});return false" style="color:#f87171">×</a></td></tr>`; }).join('');
     const bajo = p.precio < p.precio_sugerido;
-    return `<div style="border:1px solid ${p.destacado ? '#60a5fa' : '#2d3448'};border-radius:12px;padding:12px;margin:12px 0;background:#161b28">
+    return hdr + `<div style="border:1px solid ${p.destacado ? '#60a5fa' : '#2d3448'};border-radius:12px;padding:12px;margin:12px 0;background:#161b28">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><div><b style="font-size:1.1rem">${csEsc(p.nombre)} ${p.anio}</b>${p.destacado ? ' ⭐' : ''}<div style="font-size:.78rem;color:#9ca3af">${csEsc(p.lema || '')}</div></div>
       <form onsubmit="event.preventDefault();csOfPrecio(${p.id},this)" style="display:flex;gap:6px;align-items:center;font-size:.8rem">Precio <input name="precio" type="number" value="${p.precio}" style="${CS.inp};width:100px"> Horas <input name="horas" type="number" step="0.5" value="${p.horas}" style="${CS.inp};width:60px"><button style="padding:5px 10px">Guardar</button></form></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
