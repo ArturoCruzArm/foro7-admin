@@ -269,6 +269,7 @@
   <button class="tab-btn" onclick="switchTab('pipeline')">Pipeline</button>
   <button class="tab-btn" onclick="switchTab('clientes')">Clientes</button>
   <button class="tab-btn" onclick="switchTab('metricas')">Metricas</button>
+  <button class="tab-btn" onclick="switchTab('utilidad')">Utilidad</button>
   <button class="tab-btn" onclick="switchTab('inventario')">Inventario</button>
 </div>
 
@@ -579,6 +580,18 @@
 <div id="tab-metricas" class="tab-panel">
 <div class="metricas-grid" id="metricas-grid"></div>
 </div><!-- /tab-metricas -->
+
+<!-- ═══════════════ TAB: UTILIDAD (v_utilidad_evento) ═══════════════ -->
+<div id="tab-utilidad" class="tab-panel">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    <label>Año <select id="ut-anio" onchange="renderUtilidad()"></select></label>
+    <label>Tipo <select id="ut-tipo" onchange="renderUtilidad()"><option value="">Todos</option><option value="xv">XV</option><option value="boda">Boda</option></select></label>
+  </div>
+  <div id="ut-resumen" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px"></div>
+  <div id="ut-meses"></div>
+  <div style="overflow-x:auto"><table id="ut-tabla" style="width:100%;border-collapse:collapse;font-size:.88rem"></table></div>
+  <p style="font-size:.78rem;color:#888;margin-top:8px">Gasto = real si está capturado en gastos_evento; si no, estimado por insumos del contrato (gastos_estimados). Utilidad = total del contrato − gasto.</p>
+</div><!-- /tab-utilidad -->
 
 <!-- ═══════════════ TAB: INVENTARIO ═══════════════ -->
 <div id="tab-inventario" class="tab-panel">
@@ -1798,7 +1811,36 @@ switchTab = function(tab) {
   if (tab === 'pipeline') renderPipeline();
   if (tab === 'clientes') loadClientes();
   if (tab === 'metricas') renderMetricas();
+  if (tab === 'utilidad') loadUtilidad();
 };
+
+// ═══════════════ UTILIDAD POR EVENTO ═══════════════
+let _util = [];
+async function loadUtilidad() {
+  _util = (await sbGet('/rest/v1/v_utilidad_evento?select=*&order=fecha_evento.asc.nullslast')) || [];
+  const sel = document.getElementById('ut-anio'), cur = sel.value;
+  const anios = [...new Set(_util.map(u => (u.fecha_evento || '').slice(0, 4)).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">Todos</option>' + anios.map(a => `<option>${a}</option>`).join('');
+  sel.value = cur || String(new Date().getFullYear());
+  if (!anios.includes(sel.value)) sel.value = '';
+  renderUtilidad();
+}
+function renderUtilidad() {
+  const a = document.getElementById('ut-anio').value, t = document.getElementById('ut-tipo').value;
+  const rows = _util.filter(u => (!a || (u.fecha_evento || '').startsWith(a)) && (!t || u.tipo === t));
+  const n = x => +x || 0, m = x => '$' + Math.round(n(x)).toLocaleString('es-MX');
+  const gasto = u => u.gasto_real != null ? n(u.gasto_real) : n(u.gasto_estimado);
+  const sum = f => rows.reduce((s, u) => s + f(u), 0);
+  const tot = sum(u => n(u.total_contrato)), cob = sum(u => n(u.cobrado)), gas = sum(gasto), ut = sum(u => n(u.utilidad));
+  const card = (l, v, c) => `<div style="background:#fff;border-radius:10px;padding:12px 16px;box-shadow:0 1px 4px rgba(0,0,0,.08);min-width:140px"><div style="font-size:.75rem;color:#666">${l}</div><div style="font-size:1.3rem;font-weight:700;color:${c || '#222'}">${v}</div></div>`;
+  document.getElementById('ut-resumen').innerHTML = card('Eventos', rows.length) + card('Contratado', m(tot)) + card('Cobrado', m(cob)) + card('Por cobrar', m(tot - cob), '#c2410c') + card('Gasto', m(gas)) + card('Utilidad', m(ut), ut >= 0 ? '#15803d' : '#b91c1c') + card('Margen', tot ? Math.round(ut / tot * 100) + '%' : '—');
+  const meses = {}; rows.forEach(u => { const k = (u.fecha_evento || 'sin fecha').slice(0, 7); (meses[k] = meses[k] || { t: 0, u: 0, c: 0 }); meses[k].t += n(u.total_contrato); meses[k].u += n(u.utilidad); meses[k].c++; });
+  const mx = Math.max(1, ...Object.values(meses).map(v => Math.abs(v.u)));
+  document.getElementById('ut-meses').innerHTML = '<div style="margin-bottom:14px">' + Object.entries(meses).map(([k, v]) => `<div style="display:flex;align-items:center;gap:8px;font-size:.8rem;margin:3px 0"><span style="width:70px">${k}</span><div style="flex:1;background:#f1f5f9;border-radius:4px"><div style="width:${Math.abs(v.u) / mx * 100}%;background:${v.u >= 0 ? '#22c55e' : '#ef4444'};height:14px;border-radius:4px"></div></div><span style="width:170px;text-align:right">${m(v.u)} de ${m(v.t)} (${v.c})</span></div>`).join('') + '</div>';
+  const th = 'padding:6px 8px;text-align:right;border-bottom:2px solid #ddd', td = 'padding:6px 8px;text-align:right;border-bottom:1px solid #eee';
+  document.getElementById('ut-tabla').innerHTML = `<tr><th style="${th};text-align:left">Fecha</th><th style="${th};text-align:left">Evento</th><th style="${th}">Contrato</th><th style="${th}">Cobrado</th><th style="${th}">Gasto</th><th style="${th}">Utilidad</th><th style="${th}">Margen</th></tr>` +
+    rows.map(u => { const g = gasto(u), ut = n(u.utilidad), tc = n(u.total_contrato); return `<tr><td style="${td};text-align:left">${u.fecha_evento || ''}</td><td style="${td};text-align:left">${u.nombre || u.slug}</td><td style="${td}">${m(tc)}</td><td style="${td}">${m(u.cobrado)}</td><td style="${td}" title="${u.gasto_real != null ? 'real' : 'estimado'}">${m(g)}${u.gasto_real != null ? '' : ' <small style=color:#999>est.</small>'}</td><td style="${td};font-weight:600;color:${ut >= 0 ? '#15803d' : '#b91c1c'}">${m(ut)}</td><td style="${td}">${tc ? Math.round(ut / tc * 100) + '%' : '—'}</td></tr>`; }).join('');
+}
 
 // ═══════════════ PAGOS ══════════════════════════════════════════════════════
 // ═══════════════ PAGOS (Supabase: v_contratos_saldo + contrato_pagos) ═════════
