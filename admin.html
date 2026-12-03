@@ -270,6 +270,7 @@
   <button class="tab-btn" onclick="switchTab('clientes')">Clientes</button>
   <button class="tab-btn" onclick="switchTab('metricas')">Metricas</button>
   <button class="tab-btn" onclick="switchTab('utilidad')">Utilidad</button>
+  <button class="tab-btn" onclick="switchTab('costos')">Costos</button>
   <button class="tab-btn" onclick="switchTab('inventario')">Inventario</button>
 </div>
 
@@ -599,8 +600,21 @@
   <div style="overflow-x:auto"><table id="ut-paq-t" style="border-collapse:collapse;font-size:.8rem;margin-bottom:16px"></table></div>
   <h3 style="margin:6px 0">Eventos</h3>
   <div style="overflow-x:auto"><table id="ut-tabla" style="width:100%;border-collapse:collapse;font-size:.88rem"></table></div>
-  <p style="font-size:.78rem;color:#888;margin-top:8px">Gasto = real si está capturado en gastos_evento; si no, estimado por insumos del contrato (gastos_estimados). Utilidad = total del contrato − gasto.</p>
+  <p style="font-size:.78rem;color:#888;margin-top:8px">Gasto = insumos estimados a la fecha del evento (o su gasto real si lo capturaste) + personal + gastos del evento + parte proporcional de los gastos del negocio de ese mes. Se administra en la pestaña Costos.</p>
 </div><!-- /tab-utilidad -->
+
+<!-- ═══════════════ TAB: COSTOS (vigencias, personal, gastos) ═══════════════ -->
+<div id="tab-costos" class="tab-panel">
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px" id="cs-sub">
+    <button class="tab-btn" onclick="csVer('vig')">Costos e insumos</button>
+    <button class="tab-btn" onclick="csVer('prov')">Fotógrafos y proveedores</button>
+    <button class="tab-btn" onclick="csVer('evp')">Personal por evento</button>
+    <button class="tab-btn" onclick="csVer('gev')">Gastos por evento</button>
+    <button class="tab-btn" onclick="csVer('gn')">Gastos del negocio</button>
+    <button class="tab-btn" onclick="csVer('cat')">Precio vs costo del catálogo</button>
+  </div>
+  <div id="cs-body"></div>
+</div><!-- /tab-costos -->
 
 <!-- ═══════════════ TAB: INVENTARIO ═══════════════ -->
 <div id="tab-inventario" class="tab-panel">
@@ -1823,7 +1837,119 @@ switchTab = function(tab) {
   if (tab === 'clientes') loadClientes();
   if (tab === 'metricas') renderMetricas();
   if (tab === 'utilidad') loadUtilidad();
+  if (tab === 'costos') csVer(sessionStorage.getItem('f7_cs') || 'vig');
 };
+
+
+// ═══════════════ COSTOS: vigencias, proveedores, personal y gastos ═══════════════
+const CS = { th: 'padding:6px 8px;text-align:left;border-bottom:2px solid #2d3448;font-size:.8rem', td: 'padding:5px 8px;border-bottom:1px solid #2d3448;font-size:.85rem', inp: 'background:#141824;color:#e1e4ed;border:1px solid #2d3448;border-radius:6px;padding:5px 7px' };
+const csEsc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const csM = x => x == null || x === '' ? '' : '$' + Number(x).toLocaleString('es-MX', { maximumFractionDigits: 2 });
+const csHoy = () => new Date().toISOString().slice(0, 10);
+async function csPost(tabla, fila) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}`, { method: 'POST', headers: { ...SB_H, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(fila) });
+  if (!r.ok) { const t = await r.text(); alert('No se guardó: ' + t); throw new Error(t); }
+}
+async function csDel(tabla, id) { if (!confirm('¿Borrar este registro?')) return; await sbSend('DELETE', `/rest/v1/${tabla}?id=eq.${id}`); csVer(_csVista); }
+function csForm(id, campos, onsave) {
+  // campos: [clave, etiqueta, tipo('text'|'number'|'date'|select array), valorInicial]
+  return `<form id="${id}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;background:#1a1f2e;padding:10px;border-radius:8px;margin:8px 0" onsubmit="event.preventDefault();${onsave}(this)">` +
+    campos.map(([k, l, t, v]) => `<label style="font-size:.75rem;color:#9ca3af;display:flex;flex-direction:column;gap:3px">${l}` +
+      (Array.isArray(t) ? `<select name="${k}" style="${CS.inp}">${t.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${csEsc(val)}" ${val == v ? 'selected' : ''}>${csEsc(txt)}</option>`; }).join('')}</select>`
+        : `<input name="${k}" type="${t}" ${t === 'number' ? 'step="any"' : ''} value="${csEsc(v ?? '')}" style="${CS.inp};${t === 'text' ? 'min-width:180px' : 'width:130px'}">`) + `</label>`).join('') +
+    `<button type="submit" style="padding:7px 14px;background:#2563eb;color:#fff;border:0;border-radius:6px;cursor:pointer">Guardar</button></form>`;
+}
+const csData = f => Object.fromEntries([...new FormData(f)].map(([k, v]) => [k, v === '' ? null : v]));
+const ROLES = ['fotografo', 'videografo', 'piloto_dron', 'editor_foto', 'editor_video', 'ayudante', 'laboratorio', 'imprenta', 'otro'];
+const CAT_GE = ['gasolina', 'uber', 'alimentos', 'estacionamiento', 'viaticos', 'impresion', 'insumo', 'edicion', 'ayudante', 'renta_equipo', 'otro'];
+const CAT_GN = ['software', 'internet', 'celular', 'luz', 'renta', 'publicidad', 'equipo', 'mantenimiento', 'banco', 'impuestos', 'contador', 'transporte', 'otro'];
+let _csVista = 'vig', _csEventos = null, _csProv = null;
+async function csEventos() { if (!_csEventos) _csEventos = await sbGet('/rest/v1/eventos?select=id,slug,nombre,fecha_evento&order=fecha_evento.desc.nullslast&limit=500'); return _csEventos; }
+async function csProvs() { _csProv = await sbGet('/rest/v1/proveedores?select=*&order=nombre'); return _csProv; }
+const csEvOpts = evs => [['', '— elegir evento —'], ...evs.map(e => [e.id, `${e.fecha_evento || 's/f'} · ${e.nombre || e.slug}`])];
+async function csVer(v) {
+  _csVista = v; sessionStorage.setItem('f7_cs', v);
+  document.querySelectorAll('#cs-sub .tab-btn').forEach(b => b.classList.toggle('active', b.getAttribute('onclick').includes(`'${v}'`)));
+  const el = document.getElementById('cs-body'); el.innerHTML = 'Cargando…';
+  try { el.innerHTML = await ({ vig: csVig, prov: csProv, evp: csEvp, gev: csGev, gn: csGn, cat: csCat })[v](); }
+  catch (e) { el.innerHTML = `<p style="color:#f87171">Error: ${csEsc(e.message)}</p>`; }
+}
+// --- costos e insumos con vigencia
+async function csVig() {
+  const [ins, par, vig] = await Promise.all([sbGet('/rest/v1/insumos?select=clave,nombre,categoria,unidad,costo,por_confirmar&order=categoria,clave'),
+    sbGet('/rest/v1/parametros?select=clave,grupo,etiqueta,valor&order=orden'), sbGet('/rest/v1/costos_vigencia?select=*&order=vigente_desde.desc&limit=2000')]);
+  window._csVig = vig;
+  const hist = (t, k) => vig.filter(x => x.tipo === t && x.clave === k);
+  const fila = (t, k, nombre, grupo, val, pc) => { const h = hist(t, k), fut = h.filter(x => x.vigente_desde > csHoy());
+    return `<tr><td style="${CS.td}">${csEsc(grupo)}</td><td style="${CS.td}">${csEsc(nombre)}${pc ? ' <small style="color:#fb923c">por confirmar</small>' : ''}<br><small style="color:#6b7280">${k}</small></td><td style="${CS.td};text-align:right">${csM(val)}</td>
+      <td style="${CS.td};font-size:.75rem;color:#9ca3af">${h.slice(0, 3).map(x => `${x.vigente_desde}${x.vigente_hasta ? ' → ' + x.vigente_hasta : ' → hoy'}: ${csM(x.valor)}${x.fuente ? ' (' + csEsc(x.fuente) + ')' : ''}`).join('<br>')}${fut.length ? '<br><b style="color:#60a5fa">programado</b>' : ''}</td>
+      <td style="${CS.td}"><button onclick="csNuevaVig('${t}','${k}')" style="font-size:.75rem">Nuevo costo</button></td></tr>`; };
+  return `<p style="font-size:.8rem;color:#9ca3af">Cada cambio de costo se guarda con su fecha de inicio. El anterior se cierra solo un día antes, y los eventos usan el costo vigente a <b>su fecha</b>. Puedes programar costos futuros.</p>
+    <div id="cs-vig-form"></div>
+    <h3>Insumos</h3><table style="width:100%;border-collapse:collapse"><tr><th style="${CS.th}">Categoría</th><th style="${CS.th}">Insumo</th><th style="${CS.th}">Costo hoy</th><th style="${CS.th}">Historial</th><th style="${CS.th}"></th></tr>${ins.map(i => fila('insumo', i.clave, i.nombre, i.categoria, i.costo, i.por_confirmar)).join('')}</table>
+    ${csForm('cs-ins-new', [['clave', 'Clave nueva (sin espacios)', 'text'], ['nombre', 'Nombre', 'text'], ['categoria', 'Categoría', 'text', 'otro'], ['unidad', 'Unidad', 'text', 'pieza'], ['costo', 'Costo', 'number'], ['vigente_desde', 'Desde', 'date', csHoy()]], 'csGuardarInsumo')}
+    <h3>Tarifas, tiempos y gastos de referencia</h3><table style="width:100%;border-collapse:collapse"><tr><th style="${CS.th}">Grupo</th><th style="${CS.th}">Concepto</th><th style="${CS.th}">Valor hoy</th><th style="${CS.th}">Historial</th><th style="${CS.th}"></th></tr>${par.map(p => fila('parametro', p.clave, p.etiqueta, p.grupo, p.valor)).join('')}</table>`;
+}
+function csNuevaVig(t, k) {
+  document.getElementById('cs-vig-form').innerHTML = `<h3>Nuevo costo para ${k}</h3>` + csForm('cs-vig-n', [['tipo', 'Tipo', [[t, t]], t], ['clave', 'Clave', [[k, k]], k], ['valor', 'Nuevo valor', 'number'], ['vigente_desde', 'Vigente desde', 'date', csHoy()], ['vigente_hasta', 'Hasta (opcional)', 'date'], ['fuente', 'Fuente', ['factura', 'cotización', 'ticket', 'estimado', 'proveedor'], 'factura'], ['nota', 'Nota', 'text']], 'csGuardarVig');
+  document.getElementById('cs-vig-form').scrollIntoView({ behavior: 'smooth' });
+}
+async function csGuardarVig(f) { await csPost('costos_vigencia', csData(f)); csVer('vig'); }
+async function csGuardarInsumo(f) { const d = csData(f); if (!d.clave || !d.nombre) return alert('Falta clave o nombre');
+  await csPost('insumos', { clave: d.clave, nombre: d.nombre, categoria: d.categoria, unidad: d.unidad, costo: d.costo || 0, activo: true });
+  await csPost('costos_vigencia', { tipo: 'insumo', clave: d.clave, valor: d.costo || 0, vigente_desde: d.vigente_desde || csHoy(), fuente: 'alta' }); csVer('vig'); }
+// --- proveedores y sus tarifas
+async function csProv() {
+  const [pv, tf] = await Promise.all([csProvs(), sbGet('/rest/v1/tarifas_proveedor?select=*&order=vigente_desde.desc')]);
+  return `<p style="font-size:.8rem;color:#9ca3af">Da de alta a cada fotógrafo, videógrafo, piloto, editor o laboratorio y lo que te cobra. Cada uno puede tener tarifas distintas por rol, y cada tarifa tiene vigencia.</p>
+    ${csForm('cs-pv', [['nombre', 'Nombre', 'text'], ['tipo', 'Tipo', ['persona', 'empresa']], ['telefono', 'Teléfono', 'text'], ['notas', 'Notas', 'text']], 'csGuardarProv')}
+    <table style="width:100%;border-collapse:collapse"><tr><th style="${CS.th}">Nombre</th><th style="${CS.th}">Teléfono</th><th style="${CS.th}">Tarifas (vigentes y anteriores)</th><th style="${CS.th}"></th></tr>
+    ${pv.map(p => `<tr><td style="${CS.td}">${csEsc(p.nombre)}<br><small style="color:#6b7280">${csEsc(p.notas || '')}</small></td><td style="${CS.td}">${csEsc(p.telefono || '')}</td>
+      <td style="${CS.td};font-size:.78rem">${tf.filter(t => t.proveedor_id === p.id).map(t => `<div style="color:${t.vigente_hasta ? '#6b7280' : '#e1e4ed'}">${t.rol} · ${csM(t.monto)} por ${t.modalidad} · ${t.vigente_desde}${t.vigente_hasta ? ' → ' + t.vigente_hasta : ' → hoy'} <a href="#" onclick="csDel('tarifas_proveedor',${t.id});return false" style="color:#f87171">×</a></div>`).join('') || '<span style="color:#6b7280">sin tarifas</span>'}</td>
+      <td style="${CS.td}"><button onclick="csNuevaTarifa(${p.id},'${csEsc(p.nombre).replace(/'/g, '')}')" style="font-size:.75rem">Nueva tarifa</button></td></tr>`).join('')}</table><div id="cs-tf"></div>`;
+}
+async function csGuardarProv(f) { const d = csData(f); if (!d.nombre) return alert('Falta el nombre'); await csPost('proveedores', d); csVer('prov'); }
+function csNuevaTarifa(id, nom) { document.getElementById('cs-tf').innerHTML = `<h3>Tarifa de ${nom}</h3>` + csForm('cs-tf-n', [['proveedor_id', 'Proveedor', [[id, nom]], id], ['rol', 'Rol', ROLES], ['modalidad', 'Cobra por', [['evento', 'evento'], ['hora', 'hora'], ['pieza', 'pieza']]], ['monto', 'Monto', 'number'], ['vigente_desde', 'Desde', 'date', csHoy()], ['nota', 'Nota', 'text']], 'csGuardarTarifa'); document.getElementById('cs-tf').scrollIntoView({ behavior: 'smooth' }); }
+async function csGuardarTarifa(f) { await csPost('tarifas_proveedor', csData(f)); csVer('prov'); }
+// --- quién cubrió cada evento
+async function csEvp() {
+  const [evs, pv, rows] = await Promise.all([csEventos(), csProvs(), sbGet('/rest/v1/v_evento_personal?select=*&order=fecha_evento.desc.nullslast&limit=1000')]);
+  const evN = Object.fromEntries(evs.map(e => [e.id, e.nombre || e.slug]));
+  return `<p style="font-size:.8rem;color:#9ca3af">Registra quién cubrió cada evento. Si dejas el monto vacío, se usa su tarifa vigente a la fecha del evento. Si capturas lo pagado, manda lo pagado.</p>
+    ${csForm('cs-evp', [['evento_id', 'Evento', csEvOpts(evs)], ['proveedor_id', 'Quién', [['', '— yo / sin asignar —'], ...pv.map(p => [p.id, p.nombre])]], ['rol', 'Rol', ROLES], ['horas', 'Horas', 'number'], ['monto_pactado', 'Pactado', 'number'], ['monto_pagado', 'Pagado', 'number'], ['fecha_pago', 'Fecha de pago', 'date'], ['metodo', 'Método', ['', 'efectivo', 'transferencia', 'otro']], ['nota', 'Nota', 'text']], 'csGuardarEvp')}
+    <table style="width:100%;border-collapse:collapse"><tr><th style="${CS.th}">Fecha</th><th style="${CS.th}">Evento</th><th style="${CS.th}">Quién</th><th style="${CS.th}">Rol</th><th style="${CS.th}">Costo</th><th style="${CS.th}">Pagado</th><th style="${CS.th}"></th></tr>
+    ${rows.map(r => `<tr><td style="${CS.td}">${r.fecha_evento || ''}</td><td style="${CS.td}">${csEsc(evN[r.evento_id] || '')}</td><td style="${CS.td}">${csEsc(r.proveedor || '—')}</td><td style="${CS.td}">${r.rol}${r.horas ? ' · ' + r.horas + ' h' : ''}</td><td style="${CS.td}">${csM(r.costo)}</td><td style="${CS.td}">${r.monto_pagado != null ? csM(r.monto_pagado) + (r.fecha_pago ? ' · ' + r.fecha_pago : '') : '<span style="color:#fb923c">pendiente</span>'}</td><td style="${CS.td}"><a href="#" onclick="csDel('evento_personal',${r.id});return false" style="color:#f87171">×</a></td></tr>`).join('')}</table>`;
+}
+async function csGuardarEvp(f) { const d = csData(f); if (!d.evento_id) return alert('Elige el evento'); await csPost('evento_personal', d); csVer('evp'); }
+// --- gastos reales por evento
+async function csGev() {
+  const [evs, rows] = await Promise.all([csEventos(), sbGet('/rest/v1/gastos_evento?select=*&order=fecha.desc.nullslast&limit=1000')]);
+  const evN = Object.fromEntries(evs.map(e => [e.id, e.nombre || e.slug]));
+  return `<p style="font-size:.8rem;color:#9ca3af">Gasolina, comidas, impresiones reales, viáticos… Si capturas un insumo con su clave (por ejemplo foto_5x7), reemplaza al estimado de ese insumo en el evento.</p>
+    ${csForm('cs-gev', [['evento_id', 'Evento', csEvOpts(evs)], ['fecha', 'Fecha', 'date', csHoy()], ['categoria', 'Categoría', CAT_GE], ['concepto', 'Concepto', 'text'], ['insumo_clave', 'Clave de insumo (opcional)', 'text'], ['cantidad', 'Cantidad', 'number', 1], ['costo_unit', 'Costo unitario', 'number'], ['metodo', 'Método', ['', 'efectivo', 'tarjeta', 'transferencia']], ['nota', 'Nota', 'text']], 'csGuardarGev')}
+    <table style="width:100%;border-collapse:collapse"><tr><th style="${CS.th}">Fecha</th><th style="${CS.th}">Evento</th><th style="${CS.th}">Categoría</th><th style="${CS.th}">Concepto</th><th style="${CS.th}">Total</th><th style="${CS.th}"></th></tr>
+    ${rows.map(r => `<tr><td style="${CS.td}">${r.fecha || ''}</td><td style="${CS.td}">${csEsc(evN[r.evento_id] || '')}</td><td style="${CS.td}">${r.categoria || ''}</td><td style="${CS.td}">${csEsc(r.concepto)}${r.insumo_clave ? ' <small style="color:#6b7280">' + r.insumo_clave + '</small>' : ''}</td><td style="${CS.td}">${csM(r.total)}</td><td style="${CS.td}"><a href="#" onclick="csDel('gastos_evento',${r.id});return false" style="color:#f87171">×</a></td></tr>`).join('')}</table>`;
+}
+async function csGuardarGev(f) { const d = csData(f); if (!d.evento_id || !d.concepto || !d.costo_unit) return alert('Faltan evento, concepto o costo');
+  d.cantidad = d.cantidad || 1; d.total = +d.cantidad * +d.costo_unit; await csPost('gastos_evento', d); csVer('gev'); }
+// --- gastos del negocio
+async function csGn() {
+  const [evs, rows, mes] = await Promise.all([csEventos(), sbGet('/rest/v1/gastos_negocio?select=*&order=fecha.desc&limit=2000'), sbGet('/rest/v1/v_gasto_fijo_mes?select=*&order=mes.desc&limit=24')]);
+  return `<p style="font-size:.8rem;color:#9ca3af">Facturas, recibos y cargos del estado de cuenta. Si un recibo cubre varios meses (como la luz, que es bimestral), pon el periodo y se reparte entre esos meses. El gasto de cada mes se divide entre los eventos de ese mes.</p>
+    ${csForm('cs-gn', [['fecha', 'Fecha', 'date', csHoy()], ['concepto', 'Concepto', 'text'], ['categoria', 'Categoría', CAT_GN], ['monto', 'Monto', 'number'], ['pct_negocio', '% del negocio', 'number', 100], ['periodo_desde', 'Cubre desde', 'date'], ['periodo_hasta', 'Cubre hasta', 'date'], ['evento_id', 'De un evento (opcional)', [['', '— general —'], ...csEvOpts(evs).slice(1)]], ['fuente', 'Fuente', ['factura', 'estado_cuenta', 'ticket', 'manual']], ['metodo', 'Método', ['', 'tarjeta', 'transferencia', 'efectivo', 'domiciliado']], ['nota', 'Nota', 'text']], 'csGuardarGn')}
+    <h3>Por mes</h3><table style="border-collapse:collapse"><tr><th style="${CS.th}">Mes</th><th style="${CS.th}">Gasto fijo</th><th style="${CS.th}">Eventos</th><th style="${CS.th}">Por evento</th></tr>${mes.map(m => `<tr><td style="${CS.td}">${m.mes.slice(0, 7)}</td><td style="${CS.td}">${csM(m.gasto_fijo)}</td><td style="${CS.td}">${m.eventos}</td><td style="${CS.td}">${csM(m.por_evento)}</td></tr>`).join('')}</table>
+    <h3>Movimientos</h3><table style="width:100%;border-collapse:collapse"><tr><th style="${CS.th}">Fecha</th><th style="${CS.th}">Concepto</th><th style="${CS.th}">Categoría</th><th style="${CS.th}">Monto</th><th style="${CS.th}">Periodo</th><th style="${CS.th}">Fuente</th><th style="${CS.th}"></th></tr>
+    ${rows.map(r => `<tr><td style="${CS.td}">${r.fecha}</td><td style="${CS.td}">${csEsc(r.concepto)}</td><td style="${CS.td}">${r.categoria}</td><td style="${CS.td}">${csM(r.monto)}${r.pct_negocio != 100 ? ' · ' + r.pct_negocio + '%' : ''}</td><td style="${CS.td};font-size:.75rem">${r.periodo_desde ? r.periodo_desde + ' → ' + (r.periodo_hasta || '') : ''}</td><td style="${CS.td}">${r.fuente || ''}</td><td style="${CS.td}"><a href="#" onclick="csDel('gastos_negocio',${r.id});return false" style="color:#f87171">×</a></td></tr>`).join('')}</table>`;
+}
+async function csGuardarGn(f) { const d = csData(f); if (!d.concepto || !d.monto) return alert('Faltan concepto o monto'); await csPost('gastos_negocio', d); csVer('gn'); }
+// --- precio vs costo del catálogo
+async function csCat() {
+  const rows = await sbGet('/rest/v1/v_costo_catalogo?select=*&order=clase,slug');
+  return `<p style="font-size:.8rem;color:#9ca3af">Costo de cada servicio o producto según su receta y los costos vigentes hoy. En rojo, los que cuestan más de lo que cobras.</p>
+    <table style="width:100%;border-collapse:collapse"><tr><th style="${CS.th}">Tipo</th><th style="${CS.th}">Concepto</th><th style="${CS.th}">Precio base</th><th style="${CS.th}">Costo base</th><th style="${CS.th}">Precio por unidad</th><th style="${CS.th}">Costo por unidad</th><th style="${CS.th}">Margen base</th></tr>
+    ${rows.map(r => { const pb = +r.base_price, cb = +r.costo_fijo, pu = +r.price_per_unit, cu = +r.costo_por_unidad; const mal = (pb && cb > pb) || (pu && cu > pu);
+      return `<tr style="${mal ? 'background:#3b1d1d' : ''}"><td style="${CS.td}">${r.clase}</td><td style="${CS.td}">${csEsc(r.name)} <small style="color:#6b7280">por ${r.unit}</small></td><td style="${CS.td}">${csM(pb)}</td><td style="${CS.td}">${csM(cb)}</td><td style="${CS.td}">${csM(pu)}</td><td style="${CS.td}">${csM(cu)}</td><td style="${CS.td}">${pb ? Math.round((pb - cb) / pb * 100) + '%' : pu ? Math.round((pu - cu) / pu * 100) + '%' : '—'}</td></tr>`; }).join('')}</table>`;
+}
 
 // ═══════════════ UTILIDAD POR EVENTO ═══════════════
 let _util = [];
@@ -1875,7 +2001,7 @@ function renderUtilidad() {
   const per = document.getElementById('ut-per').value || 'mes', grp = document.getElementById('ut-grp').value, ord = document.getElementById('ut-ord').value;
   const rows = _util.filter(u => (!a || (u.fecha_evento || '').startsWith(a)) && (!t || u.tipo === t));
   const n = x => +x || 0, m = x => '$' + Math.round(n(x)).toLocaleString('es-MX');
-  const gasto = u => u.gasto_real != null ? n(u.gasto_real) : n(u.gasto_estimado);
+  const gasto = u => u.gasto_total != null ? n(u.gasto_total) : u.gasto_real != null ? n(u.gasto_real) : n(u.gasto_estimado);
   const sum = (arr, f) => arr.reduce((s, u) => s + f(u), 0);
   const tot = sum(rows, u => n(u.total_contrato)), cob = sum(rows, u => n(u.cobrado)), gas = sum(rows, gasto), ut = sum(rows, u => n(u.utilidad));
   // número de periodos del rango: año elegido completo, o del primer al último evento
