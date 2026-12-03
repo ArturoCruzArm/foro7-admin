@@ -586,9 +586,18 @@
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
     <label>Año <select id="ut-anio" onchange="renderUtilidad()"></select></label>
     <label>Tipo <select id="ut-tipo" onchange="renderUtilidad()"><option value="">Todos</option><option value="xv">XV</option><option value="boda">Boda</option></select></label>
+    <label>Periodo <select id="ut-per" onchange="localStorage.setItem('f7_ut_per',this.value);renderUtilidad()"><option value="semana">Semanal</option><option value="mes">Mensual</option><option value="bimestre">Bimestral</option><option value="trimestre">Trimestral</option><option value="semestre">Semestral</option><option value="anio">Anual</option></select></label>
+    <label>Agrupar paquetes <select id="ut-grp" onchange="localStorage.setItem('f7_ut_grp',this.value);renderUtilidad()"><option value="familia">Por familia</option><option value="precio">Por rango de precio</option><option value="nombre">Por nombre exacto</option></select></label>
+    <label>Ordenar por <select id="ut-ord" onchange="renderUtilidad()"><option value="up">Utilidad por periodo</option><option value="ut">Utilidad total</option><option value="n">Ventas</option><option value="prom">Utilidad por evento</option><option value="mg">Margen %</option></select></label>
   </div>
   <div id="ut-resumen" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px"></div>
+  <h3 style="margin:6px 0">Utilidad por periodo</h3>
   <div id="ut-meses"></div>
+  <h3 style="margin:14px 0 6px">¿Qué paquete conviene más?</h3>
+  <div style="overflow-x:auto"><table id="ut-paq" style="width:100%;border-collapse:collapse;font-size:.86rem;margin-bottom:8px"></table></div>
+  <p style="font-size:.78rem;color:#888;margin:0 0 10px">"Por periodo" = total del rango ÷ número de periodos del rango (lo que cada paquete te aporta en promedio por semana/mes/…). Un paquete con poca utilidad por evento pero muchas ventas puede aportar más por periodo que uno caro que se vende poco.</p>
+  <div style="overflow-x:auto"><table id="ut-paq-t" style="border-collapse:collapse;font-size:.8rem;margin-bottom:16px"></table></div>
+  <h3 style="margin:6px 0">Eventos</h3>
   <div style="overflow-x:auto"><table id="ut-tabla" style="width:100%;border-collapse:collapse;font-size:.88rem"></table></div>
   <p style="font-size:.78rem;color:#888;margin-top:8px">Gasto = real si está capturado en gastos_evento; si no, estimado por insumos del contrato (gastos_estimados). Utilidad = total del contrato − gasto.</p>
 </div><!-- /tab-utilidad -->
@@ -1818,30 +1827,84 @@ switchTab = function(tab) {
 
 // ═══════════════ UTILIDAD POR EVENTO ═══════════════
 let _util = [];
+const UT_PER = { semana: 7, mes: 30.437, bimestre: 60.875, trimestre: 91.31, semestre: 182.62, anio: 365.25 };
+const UT_PER_TXT = { semana: 'semana', mes: 'mes', bimestre: 'bimestre', trimestre: 'trimestre', semestre: 'semestre', anio: 'año' };
+function utFamilia(nombre) {
+  const n = (nombre || '').toUpperCase();
+  if (!n) return 'Sin nombre';
+  if (/PREMIUM/.test(n)) return 'Premium';
+  if (/SUPER/.test(n)) return 'Super paquete';
+  if (/FOTOLIBRO/.test(n)) return 'Con fotolibro';
+  if (/SESI[ÓO]N/.test(n)) return 'Sesión / invitación';
+  if (/COMPLETO|CL[ÁA]SICO|TRADICIONAL|PAQUETE B\b/.test(n)) return 'Completo / Clásico';
+  if (/DRON/.test(n)) return 'Foto + video + dron';
+  if (/PAQUETE 2|PLUS/.test(n)) return 'Paquete 2 / Plus';
+  if (/PAQUETE 1|B[ÁA]SICO/.test(n)) return 'Paquete 1 / Básico';
+  if (/FOTOGRAF/.test(n)) return 'Foto y video estándar';
+  return n.charAt(0) + n.slice(1).toLowerCase();
+}
+function utRango(t) { t = +t || 0; return !t ? 'Sin precio' : t < 5000 ? 'Menos de $5,000' : t < 7000 ? '$5,000 – $6,999' : t < 9000 ? '$7,000 – $8,999' : '$9,000 o más'; }
+function utBucket(f, per) {
+  if (!f) return 'sin fecha';
+  const d = new Date(f + 'T12:00:00'), y = d.getFullYear(), m = d.getMonth();
+  if (per === 'semana') { const j = new Date(d); j.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return 'Sem ' + j.toISOString().slice(0, 10); }
+  if (per === 'mes') return f.slice(0, 7);
+  if (per === 'bimestre') return `${y}-B${Math.floor(m / 2) + 1}`;
+  if (per === 'trimestre') return `${y}-T${Math.floor(m / 3) + 1}`;
+  if (per === 'semestre') return `${y}-S${Math.floor(m / 6) + 1}`;
+  return String(y);
+}
 async function loadUtilidad() {
-  _util = (await sbGet('/rest/v1/v_utilidad_evento?select=*&order=fecha_evento.asc.nullslast')) || [];
+  const [u, cfg] = await Promise.all([
+    sbGet('/rest/v1/v_utilidad_evento?select=*&order=fecha_evento.asc.nullslast'),
+    sbGet('/rest/v1/eventos_config?seccion=eq.contrato&select=evento_id,datos'),
+  ]);
+  const paq = {}; (cfg || []).forEach(c => paq[c.evento_id] = (c.datos || {}).paquete_nombre || '');
+  _util = (u || []).map(r => ({ ...r, paquete: paq[r.evento_id] || '' }));
   const sel = document.getElementById('ut-anio'), cur = sel.value;
-  const anios = [...new Set(_util.map(u => (u.fecha_evento || '').slice(0, 4)).filter(Boolean))].sort();
+  const anios = [...new Set(_util.map(r => (r.fecha_evento || '').slice(0, 4)).filter(Boolean))].sort();
   sel.innerHTML = '<option value="">Todos</option>' + anios.map(a => `<option>${a}</option>`).join('');
   sel.value = cur || String(new Date().getFullYear());
   if (!anios.includes(sel.value)) sel.value = '';
+  document.getElementById('ut-per').value = localStorage.getItem('f7_ut_per') || 'mes';
+  document.getElementById('ut-grp').value = localStorage.getItem('f7_ut_grp') || 'familia';
   renderUtilidad();
 }
 function renderUtilidad() {
   const a = document.getElementById('ut-anio').value, t = document.getElementById('ut-tipo').value;
+  const per = document.getElementById('ut-per').value || 'mes', grp = document.getElementById('ut-grp').value, ord = document.getElementById('ut-ord').value;
   const rows = _util.filter(u => (!a || (u.fecha_evento || '').startsWith(a)) && (!t || u.tipo === t));
   const n = x => +x || 0, m = x => '$' + Math.round(n(x)).toLocaleString('es-MX');
   const gasto = u => u.gasto_real != null ? n(u.gasto_real) : n(u.gasto_estimado);
-  const sum = f => rows.reduce((s, u) => s + f(u), 0);
-  const tot = sum(u => n(u.total_contrato)), cob = sum(u => n(u.cobrado)), gas = sum(gasto), ut = sum(u => n(u.utilidad));
-  const card = (l, v, c) => `<div style="background:#fff;border-radius:10px;padding:12px 16px;box-shadow:0 1px 4px rgba(0,0,0,.08);min-width:140px"><div style="font-size:.75rem;color:#666">${l}</div><div style="font-size:1.3rem;font-weight:700;color:${c || '#222'}">${v}</div></div>`;
-  document.getElementById('ut-resumen').innerHTML = card('Eventos', rows.length) + card('Contratado', m(tot)) + card('Cobrado', m(cob)) + card('Por cobrar', m(tot - cob), '#c2410c') + card('Gasto', m(gas)) + card('Utilidad', m(ut), ut >= 0 ? '#15803d' : '#b91c1c') + card('Margen', tot ? Math.round(ut / tot * 100) + '%' : '—');
-  const meses = {}; rows.forEach(u => { const k = (u.fecha_evento || 'sin fecha').slice(0, 7); (meses[k] = meses[k] || { t: 0, u: 0, c: 0 }); meses[k].t += n(u.total_contrato); meses[k].u += n(u.utilidad); meses[k].c++; });
-  const mx = Math.max(1, ...Object.values(meses).map(v => Math.abs(v.u)));
-  document.getElementById('ut-meses').innerHTML = '<div style="margin-bottom:14px">' + Object.entries(meses).map(([k, v]) => `<div style="display:flex;align-items:center;gap:8px;font-size:.8rem;margin:3px 0"><span style="width:70px">${k}</span><div style="flex:1;background:#f1f5f9;border-radius:4px"><div style="width:${Math.abs(v.u) / mx * 100}%;background:${v.u >= 0 ? '#22c55e' : '#ef4444'};height:14px;border-radius:4px"></div></div><span style="width:170px;text-align:right">${m(v.u)} de ${m(v.t)} (${v.c})</span></div>`).join('') + '</div>';
-  const th = 'padding:6px 8px;text-align:right;border-bottom:2px solid #ddd', td = 'padding:6px 8px;text-align:right;border-bottom:1px solid #eee';
-  document.getElementById('ut-tabla').innerHTML = `<tr><th style="${th};text-align:left">Fecha</th><th style="${th};text-align:left">Evento</th><th style="${th}">Contrato</th><th style="${th}">Cobrado</th><th style="${th}">Gasto</th><th style="${th}">Utilidad</th><th style="${th}">Margen</th></tr>` +
-    rows.map(u => { const g = gasto(u), ut = n(u.utilidad), tc = n(u.total_contrato); return `<tr><td style="${td};text-align:left">${u.fecha_evento || ''}</td><td style="${td};text-align:left">${u.nombre || u.slug}</td><td style="${td}">${m(tc)}</td><td style="${td}">${m(u.cobrado)}</td><td style="${td}" title="${u.gasto_real != null ? 'real' : 'estimado'}">${m(g)}${u.gasto_real != null ? '' : ' <small style=color:#999>est.</small>'}</td><td style="${td};font-weight:600;color:${ut >= 0 ? '#15803d' : '#b91c1c'}">${m(ut)}</td><td style="${td}">${tc ? Math.round(ut / tc * 100) + '%' : '—'}</td></tr>`; }).join('');
+  const sum = (arr, f) => arr.reduce((s, u) => s + f(u), 0);
+  const tot = sum(rows, u => n(u.total_contrato)), cob = sum(rows, u => n(u.cobrado)), gas = sum(rows, gasto), ut = sum(rows, u => n(u.utilidad));
+  // número de periodos del rango: año elegido completo, o del primer al último evento
+  const fs = rows.map(u => u.fecha_evento).filter(Boolean).sort();
+  const dias = a ? 365.25 : fs.length ? Math.max(1, (new Date(fs[fs.length - 1]) - new Date(fs[0])) / 864e5 + 1) : 1;
+  const nPer = Math.max(1, dias / UT_PER[per]), pt = UT_PER_TXT[per];
+  const card = (l, v, c) => `<div style="background:#1f2433;border:1px solid #2d3448;border-radius:10px;padding:12px 16px;min-width:140px"><div style="font-size:.75rem;color:#9ca3af">${l}</div><div style="font-size:1.3rem;font-weight:700;color:${c || '#e1e4ed'}">${v}</div></div>`;
+  document.getElementById('ut-resumen').innerHTML = card('Eventos', rows.length) + card('Contratado', m(tot)) + card('Cobrado', m(cob)) + card('Por cobrar', m(tot - cob), '#fb923c') + card('Gasto', m(gas)) + card('Utilidad', m(ut), ut >= 0 ? '#34d399' : '#f87171') + card('Margen', tot ? Math.round(ut / tot * 100) + '%' : '—') + card(`Utilidad por ${pt}`, m(ut / nPer), '#60a5fa') + card(`Eventos por ${pt}`, (rows.length / nPer).toFixed(per === 'semana' ? 2 : 1));
+  // barras por periodo
+  const bk = {}; rows.forEach(u => { const k = utBucket(u.fecha_evento, per); (bk[k] = bk[k] || { t: 0, u: 0, c: 0 }); bk[k].t += n(u.total_contrato); bk[k].u += n(u.utilidad); bk[k].c++; });
+  const keys = Object.keys(bk).sort(), mx = Math.max(1, ...keys.map(k => Math.abs(bk[k].u)));
+  document.getElementById('ut-meses').innerHTML = '<div style="margin-bottom:14px">' + keys.map(k => { const v = bk[k]; return `<div style="display:flex;align-items:center;gap:8px;font-size:.8rem;margin:3px 0"><span style="width:110px">${k}</span><div style="flex:1;background:#2d3448;border-radius:4px"><div style="width:${Math.abs(v.u) / mx * 100}%;background:${v.u >= 0 ? '#22c55e' : '#ef4444'};height:14px;border-radius:4px"></div></div><span style="width:190px;text-align:right">${m(v.u)} de ${m(v.t)} (${v.c} ev.)</span></div>`; }).join('') + '</div>';
+  // paquetes
+  const key = u => grp === 'precio' ? utRango(u.total_contrato) : grp === 'nombre' ? ((u.paquete || 'Sin nombre').toUpperCase().trim()) : utFamilia(u.paquete);
+  const G = {}; rows.forEach(u => { const k = key(u); (G[k] = G[k] || []).push(u); });
+  const stats = Object.entries(G).map(([k, arr]) => { const ing = sum(arr, u => n(u.total_contrato)), uti = sum(arr, u => n(u.utilidad));
+    return { k, n: arr.length, ing, ut: uti, prom: uti / arr.length, mg: ing ? uti / ing : 0, up: uti / nPer, np: arr.length / nPer, arr }; });
+  stats.sort((x, y) => y[ord] - x[ord]);
+  const best = stats.length ? Math.max(...stats.map(s => s.up)) : 1;
+  const th = 'padding:6px 8px;text-align:right;border-bottom:2px solid #2d3448', td = 'padding:6px 8px;text-align:right;border-bottom:1px solid #2d3448';
+  document.getElementById('ut-paq').innerHTML = `<tr><th style="${th};text-align:left">Paquete</th><th style="${th}">Ventas</th><th style="${th}">Ventas por ${pt}</th><th style="${th}">Ingreso</th><th style="${th}">Utilidad total</th><th style="${th}">Utilidad por evento</th><th style="${th}">Margen</th><th style="${th}">Utilidad por ${pt}</th><th style="${th}">% de tu utilidad</th></tr>` +
+    stats.map(s => `<tr title="${s.arr.map(u => u.nombre || u.slug).join(' · ').replace(/"/g, '')}"><td style="${td};text-align:left">${s.k}</td><td style="${td}">${s.n}</td><td style="${td}">${s.np.toFixed(per === 'semana' ? 2 : 1)}</td><td style="${td}">${m(s.ing)}</td><td style="${td}">${m(s.ut)}</td><td style="${td}">${m(s.prom)}</td><td style="${td}">${Math.round(s.mg * 100)}%</td><td style="${td};font-weight:700"><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end"><div style="width:70px;background:#2d3448;border-radius:3px"><div style="width:${Math.max(0, s.up) / best * 100}%;background:#60a5fa;height:8px;border-radius:3px"></div></div>${m(s.up)}</div></td><td style="${td}">${ut ? Math.round(s.ut / ut * 100) : 0}%</td></tr>`).join('');
+  // matriz paquete × periodo (utilidad)
+  const cell = (s, k) => { const v = s.arr.filter(u => utBucket(u.fecha_evento, per) === k); return v.length ? `${m(sum(v, u => n(u.utilidad)))}<br><small style="color:#9ca3af">${v.length} ev.</small>` : '<span style="color:#4b5563">—</span>'; };
+  document.getElementById('ut-paq-t').innerHTML = keys.length > 40 ? `<tr><td style="color:#9ca3af">Demasiados periodos para la tabla (${keys.length}); elige un periodo más largo o un año.</td></tr>` :
+    `<tr><th style="${th};text-align:left">Paquete \\ ${pt}</th>${keys.map(k => `<th style="${th}">${k}</th>`).join('')}</tr>` + stats.map(s => `<tr><td style="${td};text-align:left">${s.k}</td>${keys.map(k => `<td style="${td}">${cell(s, k)}</td>`).join('')}</tr>`).join('');
+  // tabla de eventos
+  document.getElementById('ut-tabla').innerHTML = `<tr><th style="${th};text-align:left">Fecha</th><th style="${th};text-align:left">Evento</th><th style="${th};text-align:left">Paquete</th><th style="${th}">Contrato</th><th style="${th}">Cobrado</th><th style="${th}">Gasto</th><th style="${th}">Utilidad</th><th style="${th}">Margen</th></tr>` +
+    rows.map(u => { const g = gasto(u), uu = n(u.utilidad), tc = n(u.total_contrato); return `<tr><td style="${td};text-align:left">${u.fecha_evento || ''}</td><td style="${td};text-align:left">${u.nombre || u.slug}</td><td style="${td};text-align:left;font-size:.78rem">${key(u)}</td><td style="${td}">${m(tc)}</td><td style="${td}">${m(u.cobrado)}</td><td style="${td}">${m(g)}${u.gasto_real != null ? '' : ' <small style=color:#9ca3af>est.</small>'}</td><td style="${td};font-weight:600;color:${uu >= 0 ? '#34d399' : '#f87171'}">${m(uu)}</td><td style="${td}">${tc ? Math.round(uu / tc * 100) + '%' : '—'}</td></tr>`; }).join('');
 }
 
 // ═══════════════ PAGOS ══════════════════════════════════════════════════════
