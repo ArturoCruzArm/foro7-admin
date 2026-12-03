@@ -945,7 +945,7 @@ async function cargarAdmin() {
   }
   INV = {}; inv.forEach(i => INV[i.clave] = { cantidad: i.cantidad, nota: i.nota });
   COSTO_AMP = {}; amp.forEach(a => COSTO_AMP[a.medida] = +a.costo);
-  const slugDe = {}; adm.forEach(a => slugDe[a.evento_id] = a.ev.slug);
+  const slugDe = {}; adm.forEach(a => { if (a.ev) slugDe[a.evento_id] = a.ev.slug; });
   ENTREGABLES = {};
   const evs = await sbGet('/rest/v1/eventos?select=id,slug,tipo&limit=1000'); TIPO_EV = {}; evs.forEach(e => { slugDe[e.id] = slugDe[e.id] || e.slug; TIPO_EV[e.slug] = e.tipo; });
   for (const c of cfg) {
