@@ -594,6 +594,9 @@
   <div id="ut-resumen" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px"></div>
   <h3 style="margin:6px 0">Utilidad por periodo</h3>
   <div id="ut-meses"></div>
+  <h3 style="margin:14px 0 6px">Tendencia: lo contratado vs. lo que gastas (bancos y tarjetas)</h3>
+  <div id="ut-flujo"></div>
+  <p style="font-size:.78rem;color:#888;margin:0 0 10px">Gasto negocio = cargos 100% del negocio + su parte de los mixtos (luz, internet, gasolina, celular). Personal = cargos personales + tu parte de los mixtos. Sin clasificar = cargos en "revisar" (Mercado Libre, Amazon, efectivo…). No incluye pagos de tarjeta, traspasos ni préstamos de la caja. Contratado va por fecha del evento.</p>
   <h3 style="margin:14px 0 6px">¿Qué paquete conviene más?</h3>
   <div style="overflow-x:auto"><table id="ut-paq" style="width:100%;border-collapse:collapse;font-size:.86rem;margin-bottom:8px"></table></div>
   <p style="font-size:.78rem;color:#888;margin:0 0 10px">"Por periodo" = total del rango ÷ número de periodos del rango (lo que cada paquete te aporta en promedio por semana/mes/…). Un paquete con poca utilidad por evento pero muchas ventas puede aportar más por periodo que uno caro que se vende poco.</p>
@@ -1980,11 +1983,42 @@ function utBucket(f, per) {
   if (per === 'semestre') return `${y}-S${Math.floor(m / 6) + 1}`;
   return String(y);
 }
+let _mov = [];
+function utFlujo(a, rows, per, m) {
+  const n = x => +x || 0, B = {};
+  const b = k => B[k] = B[k] || { con: 0, neg: 0, per: 0, rev: 0, ev: 0 };
+  rows.forEach(u => { if (!u.fecha_evento) return; const o = b(utBucket(u.fecha_evento, per)); o.con += n(u.total_contrato); o.ev++; });
+  _mov.filter(x => !a || (x.fecha || '').startsWith(a)).forEach(x => {
+    const o = b(utBucket(x.fecha, per)), c = n(x.cargo), p = n(x.pct_negocio) / 100;
+    if (x.ambito === 'negocio') o.neg += c; else if (x.ambito === 'mixto') { o.neg += c * p; o.per += c * (1 - p); }
+    else if (x.ambito === 'personal') o.per += c; else o.rev += c;
+  });
+  const ks = Object.keys(B).filter(k => k !== 'sin fecha').sort(), el = document.getElementById('ut-flujo');
+  if (!ks.length) { el.innerHTML = '<p style="color:#888">Sin datos.</p>'; return; }
+  const S = [['con', 'Contratado', '#60a5fa'], ['neg', 'Gasto negocio', '#f59e0b'], ['per', 'Personal', '#a78bfa'], ['rev', 'Sin clasificar', '#6b7280']];
+  const mx = Math.max(1, ...ks.flatMap(k => S.map(s => B[k][s[0]])));
+  const W = Math.max(640, ks.length * 70), H = 240, pl = 56, pb = 34, gw = (W - pl - 10) / ks.length, bw = Math.min(14, (gw - 10) / 4);
+  const y = v => H - pb - v / mx * (H - pb - 12);
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const v = mx * i / 4, yy = y(v); g += `<line x1="${pl}" x2="${W}" y1="${yy}" y2="${yy}" stroke="#2d3448"/><text x="${pl - 6}" y="${yy + 4}" fill="#9ca3af" font-size="10" text-anchor="end">${v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)}</text>`; }
+  ks.forEach((k, i) => {
+    const x0 = pl + i * gw + (gw - bw * 4) / 2;
+    S.forEach((s, j) => { const v = B[k][s[0]]; g += `<rect x="${x0 + j * bw}" y="${y(v)}" width="${bw - 1}" height="${Math.max(0, H - pb - y(v))}" fill="${s[2]}" rx="2"><title>${k} · ${s[1]}: ${m(v)}</title></rect>`; });
+    g += `<text x="${pl + i * gw + gw / 2}" y="${H - pb + 14}" fill="#9ca3af" font-size="10" text-anchor="middle">${k.replace('Sem ', '')}</text>`;
+  });
+  const ley = S.map(s => `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:10px;height:10px;background:${s[2]};border-radius:2px;display:inline-block"></i>${s[1]}</span>`).join('');
+  const th = 'padding:5px 8px;border-bottom:1px solid #2d3448;text-align:right', tl = th.replace('right', 'left');
+  const tabla = `<table style="border-collapse:collapse;font-size:.8rem;margin-top:8px"><tr><th style="${tl}">Periodo</th><th style="${th}">Eventos</th>${S.map(s => `<th style="${th}">${s[1]}</th>`).join('')}<th style="${th}">Contratado − negocio</th></tr>` +
+    ks.map(k => { const o = B[k], d = o.con - o.neg; return `<tr><td style="${tl}">${k}</td><td style="${th}">${o.ev}</td>${S.map(s => `<td style="${th}">${m(o[s[0]])}</td>`).join('')}<td style="${th};color:${d >= 0 ? '#34d399' : '#f87171'}">${m(d)}</td></tr>`; }).join('') + '</table>';
+  el.innerHTML = `<div style="font-size:.78rem;color:#cbd5e1;margin-bottom:4px">${ley}</div><div style="overflow-x:auto"><svg width="${W}" height="${H}" style="display:block">${g}</svg></div><div style="overflow-x:auto">${tabla}</div>`;
+}
 async function loadUtilidad() {
-  const [u, cfg] = await Promise.all([
+  const [u, cfg, mov] = await Promise.all([
     sbGet('/rest/v1/v_utilidad_evento?select=*&order=fecha_evento.asc.nullslast'),
     sbGet('/rest/v1/eventos_config?seccion=eq.contrato&select=evento_id,datos'),
+    sbGet('/rest/v1/movimientos_banco?select=fecha,cargo,ambito,pct_negocio&cargo=gt.0&ambito=in.(negocio,mixto,personal,revisar)&limit=10000'),
   ]);
+  _mov = mov || [];
   const paq = {}; (cfg || []).forEach(c => paq[c.evento_id] = (c.datos || {}).paquete_nombre || '');
   _util = (u || []).map(r => ({ ...r, paquete: paq[r.evento_id] || '' }));
   const sel = document.getElementById('ut-anio'), cur = sel.value;
@@ -2014,6 +2048,7 @@ function renderUtilidad() {
   const bk = {}; rows.forEach(u => { const k = utBucket(u.fecha_evento, per); (bk[k] = bk[k] || { t: 0, u: 0, c: 0 }); bk[k].t += n(u.total_contrato); bk[k].u += n(u.utilidad); bk[k].c++; });
   const keys = Object.keys(bk).sort(), mx = Math.max(1, ...keys.map(k => Math.abs(bk[k].u)));
   document.getElementById('ut-meses').innerHTML = '<div style="margin-bottom:14px">' + keys.map(k => { const v = bk[k]; return `<div style="display:flex;align-items:center;gap:8px;font-size:.8rem;margin:3px 0"><span style="width:110px">${k}</span><div style="flex:1;background:#2d3448;border-radius:4px"><div style="width:${Math.abs(v.u) / mx * 100}%;background:${v.u >= 0 ? '#22c55e' : '#ef4444'};height:14px;border-radius:4px"></div></div><span style="width:190px;text-align:right">${m(v.u)} de ${m(v.t)} (${v.c} ev.)</span></div>`; }).join('') + '</div>';
+  utFlujo(a, rows, per, m);
   // paquetes
   const key = u => grp === 'precio' ? utRango(u.total_contrato) : grp === 'nombre' ? ((u.paquete || 'Sin nombre').toUpperCase().trim()) : utFamilia(u.paquete);
   const G = {}; rows.forEach(u => { const k = key(u); (G[k] = G[k] || []).push(u); });
