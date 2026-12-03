@@ -562,6 +562,7 @@
         <th class="th-center">Saldo</th>
         <th>Contacto</th>
         <th style="min-width:100px">Notas</th>
+        <th>BI</th>
       </tr>
     </thead>
     <tbody id="tbl-clientes-body">
@@ -2535,12 +2536,67 @@ function renderClientes() {
       <td class="td-center" style="font-weight:600;color:${r.saldo > 0 ? '#f87171' : '#34d399'};">${r.saldo > 0 ? '$'+r.saldo.toLocaleString('es-MX') : 'Liquidado'}</td>
       <td>${phone ? `<a class="wa-btn" href="${waLink}" target="_blank">WhatsApp</a>` : '<span style="color:#4b5563;font-size:.72rem;">sin tel</span>'}</td>
       <td><input class="client-note" value="${(r.nota||'').replace(/"/g,'&quot;')}" placeholder="Nota..." onchange="saveClienteNota('${r.slug}',this.value)"></td>
+      <td><button class="wa-btn" style="cursor:pointer;border:0;background:${(ADMIN[r.slug]||{}).origen_canal ? '#1e3a2e' : '#3a2e1e'}" onclick="abrirBI('${r.slug}')">📊 BI</button></td>
     </tr>`;
   }).join('');
 }
 
 function saveClienteNota(slug, val) {
   guardarAdmin(slug, { cliente_nota: val || null });
+}
+
+// ── Datos BI por evento (columnas de evento_admin) ──
+const BI_CAMPOS = [
+  ['origen_canal', 'Origen del cliente', 'select', ['', 'google_ads', 'facebook', 'instagram', 'recomendacion', 'cliente_anterior', 'expo', 'otro']],
+  ['origen_campana', 'Campaña / anuncio', 'text'],
+  ['origen_gclid', 'gclid (si vino "vía Google")', 'text'],
+  ['fecha_primer_contacto', 'Primer contacto', 'date'],
+  ['fecha_contrato', 'Fecha de contrato', 'date'],
+  ['fecha_entrega_fotos', 'Entrega fotos digitales (meta: día siguiente)', 'date'],
+  ['fecha_entrega_video', 'Entrega video (meta: ≤7 días)', 'date'],
+  ['fecha_seleccion_impresas', 'Cliente eligió impresas', 'date'],
+  ['fecha_entrega_impresas', 'Entrega impresas', 'date'],
+  ['satisfaccion', 'Satisfacción (1-5)', 'select', ['', '1', '2', '3', '4', '5']],
+  ['resena_google', 'Dejó reseña en Google', 'bool'],
+  ['resena_url', 'Link de la reseña', 'text'],
+  ['permiso_portafolio', 'Permiso para portafolio', 'bool'],
+  ['referidos', 'Referidos (a quién recomendó)', 'text'],
+  ['venta_post_evento', 'Venta después del evento ($)', 'number'],
+];
+
+function abrirBI(slug) {
+  const a = ADMIN[slug]; if (!a) { alert('Este evento no tiene registro en evento_admin'); return; }
+  document.getElementById('bi-modal')?.remove();
+  const esc = v => String(v ?? '').replace(/"/g, '&quot;');
+  const fila = ([k, label, tipo, opts]) => {
+    const v = a[k];
+    let input;
+    if (tipo === 'select') input = `<select data-k="${k}" data-t="${tipo}">${opts.map(o => `<option ${String(v ?? '') === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+    else if (tipo === 'bool') input = `<select data-k="${k}" data-t="bool"><option value="" ${v == null ? 'selected' : ''}></option><option value="true" ${v === true ? 'selected' : ''}>Sí</option><option value="false" ${v === false ? 'selected' : ''}>No</option></select>`;
+    else input = `<input type="${tipo}" data-k="${k}" data-t="${tipo}" value="${esc(v)}">`;
+    return `<label style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin:6px 0;font-size:.8rem;color:#cbd5e1">${label}${input}</label>`;
+  };
+  const m = document.createElement('div');
+  m.id = 'bi-modal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';
+  m.innerHTML = `<div style="background:#1a1d27;border:1px solid #2d3142;border-radius:10px;padding:18px;width:min(460px,94vw);max-height:90vh;overflow:auto">
+    <h3 style="margin:0 0 10px;color:#e1e4ed;font-size:1rem">📊 Datos BI — ${slug}</h3>
+    ${BI_CAMPOS.map(fila).join('')}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button onclick="document.getElementById('bi-modal').remove()">Cancelar</button>
+      <button id="bi-guardar" style="background:#34d399;color:#0f1117;border:0;padding:6px 14px;border-radius:6px;font-weight:700">Guardar</button>
+    </div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('#bi-guardar').onclick = async () => {
+    const campos = {};
+    m.querySelectorAll('[data-k]').forEach(el => {
+      const raw = el.value.trim(), t = el.dataset.t;
+      campos[el.dataset.k] = raw === '' ? null : t === 'bool' ? raw === 'true' : (t === 'number' || el.dataset.k === 'satisfaccion') ? Number(raw) : raw;
+    });
+    const r = await guardarAdmin(slug, campos);
+    if (r && r.ok === false) { alert('No se pudo guardar'); return; }
+    m.remove(); renderClientes();
+  };
 }
 
 function filterClientes() {
