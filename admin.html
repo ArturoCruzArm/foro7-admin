@@ -940,7 +940,7 @@ async function cargarAdmin() {
   ]);
   ADMIN = {}; PROJECTS = [];
   for (const a of adm) {
-    const { ev, ...fila } = a; ADMIN[ev.slug] = fila;
+    const { ev, ...fila } = a; if (!ev) continue; ADMIN[ev.slug] = fila;
     PROJECTS.push({ slug: ev.slug, nombre: ev.nombre, dom: a.dominio, pages: a.paginas || [] });
   }
   INV = {}; inv.forEach(i => INV[i.clave] = { cantidad: i.cantidad, nota: i.nota });
@@ -1431,6 +1431,7 @@ async function arrancar() {
   document.getElementById('acceso').style.display = 'none';
   if (_arrancado) return; _arrancado = true;
   loadAll();
+  const t = sessionStorage.getItem('f7_tab'); if (t && t !== 'dashboard') switchTab(t);
   loadRsvp();
   loadSites();
 }
@@ -1805,6 +1806,7 @@ function renderInvNeeds(inv) {
 const _origSwitchTab = switchTab;
 switchTab = function(tab) {
   _origSwitchTab(tab);
+  if (!_arrancado) return;   // sin sesión aún: arrancar() recarga la pestaña activa
   if (tab === 'inventario') renderInv();
   if (tab === 'pagos') loadPagos();
   if (tab === 'calendario') renderCalendar();
@@ -2542,6 +2544,7 @@ let _rtDebounce = null;
 function rtRefresh(tabla) {
   // Debounce: si llegan muchos cambios seguidos, solo refresca una vez
   clearTimeout(_rtDebounce);
+  if (!_arrancado) return;
   _rtDebounce = setTimeout(() => {
     const now = new Date().toLocaleTimeString('es-MX');
     document.getElementById('last-update').textContent = `Actualizado en vivo: ${now}`;
