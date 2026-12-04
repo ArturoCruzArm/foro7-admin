@@ -971,6 +971,7 @@ async function sbUpsert(tabla, filas, conflicto) {
 function guardarAdmin(slug, campos) {
   const a = ADMIN[slug]; if (!a) return;
   Object.assign(a, campos);
+  if ('pipeline_etapa' in campos) a.entregado = campos.pipeline_etapa === 5;
   return fetch(`${SUPABASE_URL}/rest/v1/evento_admin?evento_id=eq.${a.evento_id}`, { method: 'PATCH', headers: { ...SB_H, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(campos) })
     .then(r => { if (!r.ok) r.text().then(t => alert('No se guardó: ' + t)); });
 }
@@ -983,7 +984,7 @@ async function cargarAdmin() {
   ]);
   ADMIN = {}; PROJECTS = [];
   for (const a of adm) {
-    const { ev, ...fila } = a; if (!ev) continue; ADMIN[ev.slug] = fila;
+    const { ev, ...fila } = a; if (!ev) continue; fila.entregado = fila.pipeline_etapa === 5; ADMIN[ev.slug] = fila;
     PROJECTS.push({ slug: ev.slug, nombre: ev.nombre, dom: a.dominio, pages: a.paginas || [] });
   }
   INV = {}; inv.forEach(i => INV[i.clave] = { cantidad: i.cantidad, nota: i.nota });
@@ -995,6 +996,7 @@ async function cargarAdmin() {
     const d = c.datos || {}; if (!('fotos_impresas' in d || 'ampliacion' in d || 'caja_fotos' in d)) continue;
     ENTREGABLES[slugDe[c.evento_id]] = { fotos: +d.fotos_impresas || 0, amp: d.ampliacion || false, cajaFotos: d.caja_fotos || false, cajaUsb: !!d.caja_usb, usb: !!d.usb, ...(d.alt_fotos ? { altFotos: d.alt_fotos } : {}) };
   }
+  try { await loadBI(); } catch (e) { console.warn('BI', e); }  // bitácora y clientes para Entregas/Clientes/Pendientes
   await migrarLocalAdmin();
 }
 // Pasa a la BD (una sola vez) lo que este navegador tenía guardado en localStorage
@@ -1003,10 +1005,10 @@ async function migrarLocalAdmin() {
   const viejo = { ent: leer('f7_entregas'), pip: leer('f7_pipeline'), chk: leer('f7_checklist'), notas: leer('f7_clientes_notas'), inv: leer('f7_inventario'), invn: leer('f7_inv_notas') };
   if (!Object.values(viejo).some(Boolean)) return;
   let n = 0;
-  for (const [slug, v] of Object.entries(viejo.ent || {})) if (ADMIN[slug] && (v.entregado || v.notas)) { await guardarAdmin(slug, { entregado: !!v.entregado || ADMIN[slug].entregado, entrega_notas: v.notas || ADMIN[slug].entrega_notas }); n++; }
+  for (const [slug, v] of Object.entries(viejo.ent || {})) if (ADMIN[slug] && (v.entregado || v.notas)) { if (v.entregado) await guardarAdmin(slug, { pipeline_etapa: 5 }); if (v.notas) await agregarBitacora(slug, v.notas, 'nota_entrega'); n++; }
   for (const [slug, v] of Object.entries(viejo.pip || {})) if (ADMIN[slug] && v) { await guardarAdmin(slug, { pipeline_etapa: v }); n++; }
   for (const [slug, v] of Object.entries(viejo.chk || {})) if (ADMIN[slug] && Object.keys(v || {}).length) { await guardarAdmin(slug, { checklist: { ...ADMIN[slug].checklist, ...v } }); n++; }
-  for (const [slug, v] of Object.entries(viejo.notas || {})) if (ADMIN[slug] && v) { await guardarAdmin(slug, { cliente_nota: v }); n++; }
+  for (const [slug, v] of Object.entries(viejo.notas || {})) if (ADMIN[slug] && v) { await agregarBitacora(slug, v, 'nota_cliente'); n++; }
   if (viejo.inv) { const filas = Object.entries(viejo.inv).map(([k, c]) => ({ clave: k, cantidad: +c || 0, nota: (viejo.invn || {})[k] || INV[k]?.nota || null })); await sbUpsert('inventario', filas, 'clave'); filas.forEach(f => INV[f.clave] = { cantidad: f.cantidad, nota: f.nota }); n += filas.length; }
   for (const k of ['f7_entregas', 'f7_pipeline', 'f7_checklist', 'f7_clientes_notas', 'f7_inventario', 'f7_inv_notas']) {
     const v = localStorage.getItem(k); if (v !== null) { localStorage.setItem(k + '_migrado', v); localStorage.removeItem(k); }
@@ -1507,13 +1509,14 @@ let COSTO_AMP = {};
 
 function getEntregaData() {
   const d = {};
-  for (const [slug, a] of Object.entries(ADMIN)) if (a.entregado || a.entrega_notas) d[slug] = { entregado: a.entregado, notas: a.entrega_notas || '' };
+  for (const [slug, a] of Object.entries(ADMIN)) { const nota = ultimaNota(slug); if (a.entregado || nota) d[slug] = { entregado: a.entregado, notas: nota }; }
   return d;
 }
 function saveEntregaData(d) {
   for (const [slug, v] of Object.entries(d)) {
     const a = ADMIN[slug]; if (!a) continue;
-    if (a.entregado !== !!v.entregado || (a.entrega_notas || '') !== (v.notas || '')) guardarAdmin(slug, { entregado: !!v.entregado, entrega_notas: v.notas || null });
+    if (a.entregado !== !!v.entregado) guardarAdmin(slug, { pipeline_etapa: v.entregado ? 5 : 4 });
+    if ((v.notas || '') && (v.notas || '') !== ultimaNota(slug)) agregarBitacora(slug, v.notas, 'nota_entrega');
   }
 }
 
@@ -2488,7 +2491,7 @@ let _clientesLoaded = false;
 let _clientesRows = [];
 
 function getClienteNotas() {
-  const n = {}; for (const [slug, a] of Object.entries(ADMIN)) if (a.cliente_nota) n[slug] = a.cliente_nota; return n;
+  const n = {}; for (const slug of Object.keys(ADMIN)) { const t = ultimaNota(slug); if (t) n[slug] = t; } return n;
 }
 
 async function loadClientes() {
@@ -2559,7 +2562,7 @@ function renderClientes() {
 }
 
 function saveClienteNota(slug, val) {
-  guardarAdmin(slug, { cliente_nota: val || null });
+  if (val && val !== ultimaNota(slug)) agregarBitacora(slug, val, 'nota_cliente');
 }
 
 // ── Pendientes: qué falta en cada evento ──
@@ -2578,6 +2581,12 @@ const ENTREGA_TIPOS = [
 const ORIGEN_CANALES = ['', 'google_ads', 'facebook', 'instagram', 'recomendacion', 'cliente_anterior', 'expo', 'otro'];
 const CONTACTO_CANALES = ['', 'whatsapp', 'messenger', 'instagram', 'telefono', 'presencial'];
 
+function ultimaNota(slug) { const b = (BI.bit[eidDe(slug)] || [])[0]; return b ? b.nota : ''; }
+async function agregarBitacora(slug, nota, canal) {
+  const eid = eidDe(slug); if (!eid || !nota) return;
+  try { await sbSend('POST', '/rest/v1/evento_bitacora', { evento_id: eid, nota, canal: canal || 'admin' }); } catch (e) { alert('No se guardó la nota: ' + e.message); return; }
+  (BI.bit[eid] = BI.bit[eid] || []).unshift({ evento_id: eid, fecha: new Date().toISOString().slice(0, 10), canal, nota });
+}
 function eidDe(slug) { return (ADMIN[slug] || {}).evento_id || ((evCache || []).find(e => e.slug === slug) || {}).eid; }
 
 async function loadBI(force) {
@@ -2599,7 +2608,7 @@ async function loadBI(force) {
   BI.loaded = true;
 }
 
-async function sbUpsert(tabla, fila, onConflict) {
+async function sbUpsertRow(tabla, fila, onConflict) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}?on_conflict=${onConflict}`, {
     method: 'POST', headers: { ...SB_H, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(fila) });
   if (!r.ok) throw new Error(await r.text());
@@ -2738,14 +2747,14 @@ async function abrirBI(slug) {
         else {
           const ex = g.cli.whatsapp ? (await sbGet(`/rest/v1/clientes?select=id&whatsapp=eq.${g.cli.whatsapp}`))[0] : null;
           if (ex) { cid = ex.id; await sbSend('PATCH', `/rest/v1/clientes?id=eq.${cid}`, g.cli); }
-          else cid = (await sbUpsert('clientes', g.cli, 'id')).id;
+          else cid = (await sbUpsertRow('clientes', g.cli, 'id')).id;
           await sbSend('PATCH', `/rest/v1/eventos?id=eq.${eid}`, { cliente_id: cid });
         }
       }
-      if (Object.values(g.org).some(v => v != null) || BI.org[eid]) await sbUpsert('evento_origen', { evento_id: eid, ...g.org }, 'evento_id');
-      if (Object.values(g.res).some(v => v != null) || BI.res[eid]) await sbUpsert('evento_resultados', { evento_id: eid, ...g.res }, 'evento_id');
+      if (Object.values(g.org).some(v => v != null) || BI.org[eid]) await sbUpsertRow('evento_origen', { evento_id: eid, ...g.org }, 'evento_id');
+      if (Object.values(g.res).some(v => v != null) || BI.res[eid]) await sbUpsertRow('evento_resultados', { evento_id: eid, ...g.res }, 'evento_id');
       for (const [tipo, fecha] of Object.entries(g.ent)) {
-        if (fecha) { if ((en[tipo] || {}).fecha !== fecha) await sbUpsert('evento_entregas', { evento_id: eid, tipo, fecha }, 'evento_id,tipo'); }
+        if (fecha) { if ((en[tipo] || {}).fecha !== fecha) await sbUpsertRow('evento_entregas', { evento_id: eid, tipo, fecha }, 'evento_id,tipo'); }
         else if (en[tipo]) await sbSend('DELETE', `/rest/v1/evento_entregas?id=eq.${en[tipo].id}`);
       }
       const nota = m.querySelector('#bi-nota').value.trim();
