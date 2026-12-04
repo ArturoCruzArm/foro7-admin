@@ -543,16 +543,20 @@
 <div id="pipeline-checklists"></div>
 </div><!-- /tab-pipeline -->
 
-<!-- ═══════════════ TAB: CLIENTES ═══════════════ -->
+<!-- ═══════════════ TAB: PENDIENTES ═══════════════ -->
 <div id="tab-pendientes" class="tab-panel">
-  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-    <h2 style="margin:0;font-size:1.05rem;color:#e1e4ed">📋 Lo que tengo pendiente</h2>
-    <label style="font-size:.8rem;color:#9ca3af"><input type="checkbox" id="pend-todos" onchange="renderPendientes()"> Incluir entregados</label>
-  </div>
-  <div id="pend-resumen" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
+<div class="stats-bar" id="pend-resumen"></div>
+<div class="section">
+  <h2>Lo que tengo pendiente
+    <div class="controls">
+      <label style="font-size:.8rem;color:#9ca3af;font-weight:400"><input type="checkbox" id="pend-todos" onchange="renderPendientes()"> Incluir entregados</label>
+    </div>
+  </h2>
   <div id="pend-lista"></div>
 </div>
+</div><!-- /tab-pendientes -->
 
+<!-- ═══════════════ TAB: CLIENTES ═══════════════ -->
 <div id="tab-clientes" class="tab-panel">
 <div class="section">
   <h2>Directorio de clientes
@@ -576,7 +580,7 @@
       </tr>
     </thead>
     <tbody id="tbl-clientes-body">
-      <tr class="loading-row"><td colspan="8">Cargando datos...</td></tr>
+      <tr class="loading-row"><td colspan="9">Cargando datos...</td></tr>
     </tbody>
   </table>
   </div>
@@ -2511,12 +2515,13 @@ async function loadClientes() {
 
   _clientesRows = evCache.map(p => {
     const ci = contratoInfo[p.slug] || {};
+    const cl = BI.cli[eidDe(p.slug)] || {};   // tabla clientes manda; eventos_config.contacto es respaldo
     const saldo = Math.max(0, (SALDOS[p.slug] || {}).saldo || 0);
     const tipo = getEventType(p);
     return {
       slug: p.slug,
-      nombre_cliente: ci.nombre_cliente || '',
-      telefono: ci.telefono || '',
+      nombre_cliente: cl.nombre || ci.nombre_cliente || '',
+      telefono: cl.whatsapp || ci.telefono || '',
       evento: p.nombre,
       dom: p.dom,
       fecha: p.fecha,
@@ -2615,7 +2620,8 @@ async function renderPendientes() {
   const items = evCache.map(p => {
     const a = ADMIN[p.slug] || {}; const s = SALDOS[p.slug]; const eid = eidDe(p.slug);
     const cl = BI.cli[eid]; const ent = BI.ent[eid] || {}; const res = BI.res[eid] || {}; const org = BI.org[eid];
-    if (a.entregado && !incluirEnt && !(s && s.saldo > 0)) return null;
+    const entregado = a.entregado || a.pipeline_etapa === 5;  // misma regla que Pipeline y Entregas
+    if (entregado && !incluirEnt && !(s && s.saldo > 0)) return null;
     const f = p.fecha ? new Date(p.fecha + 'T00:00:00') : null;
     const dias = f ? Math.round((f - hoy) / 864e5) : null;
     if (dias !== null && dias < -150 && !(s && s.saldo > 0)) return null;
@@ -2626,7 +2632,7 @@ async function renderPendientes() {
     if (!cl) falt.push(['📱', 'Ligar cliente (WhatsApp / Facebook)', false]);
     if (!org || !org.canal) falt.push(['🧭', '¿Cómo nos conoció? (origen)', false]);
     if (dias !== null && dias >= 0 && dias <= 7) falt.push(['📅', dias === 0 ? 'El evento es HOY' : `Evento en ${dias} día${dias === 1 ? '' : 's'}`, true]);
-    if (pasado && !a.entregado) {
+    if (pasado && !entregado) {
       const et = a.pipeline_etapa || 0;
       falt.push(['🎬', `Trabajo: ${ETAPAS[et] || 'Pendiente edicion'}`, -dias > 30]);
       if (!p.total && !ent.seleccion_impresas) falt.push(['🖼️', 'Cliente no ha elegido fotos en el selector', -dias > 14]);
@@ -2634,14 +2640,14 @@ async function renderPendientes() {
       if (!ent.video) falt.push(['🎞️', 'Entregar / registrar video', -dias > 10]);
       if (ent.seleccion_impresas && !ent.impresas) falt.push(['🖨️', 'Imprimir y entregar impresas', false]);
     }
-    if ((pasado || a.entregado) && res.satisfaccion == null && (a.entregado || (a.pipeline_etapa || 0) >= 4)) falt.push(['⭐', 'Pedir reseña / satisfacción', false]);
+    if ((pasado || entregado) && res.satisfaccion == null && (entregado || (a.pipeline_etapa || 0) >= 4)) falt.push(['⭐', 'Pedir reseña / satisfacción', false]);
     if (!falt.length) return null;
     const urg = falt.some(x => x[2]); if (urg) nUrg++;
     return { p, eid, dias, falt, urg };
   }).filter(Boolean).sort((x, y) => (y.urg - x.urg) || ((x.dias ?? 999) - (y.dias ?? 999)));
   document.getElementById('pend-resumen').innerHTML = [
-    ['Eventos con pendientes', items.length, '#e1e4ed'], ['Urgentes', nUrg, '#f87171'], ['Saldo por cobrar', money(totSaldo), '#fbbf24']
-  ].map(([l, v, c]) => `<div style="background:#1a1d27;border:1px solid #2d3142;border-radius:8px;padding:8px 14px"><div style="font-size:.7rem;color:#9ca3af">${l}</div><div style="font-size:1.2rem;font-weight:700;color:${c}">${v}</div></div>`).join('');
+    ['Eventos con pendientes', items.length, 'blue'], ['Urgentes', nUrg, 'red'], ['Saldo por cobrar', money(totSaldo), 'amber']
+  ].map(([l, v, c]) => `<div class="stat ${c}"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join('');
   const esc = t => String(t || '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
   cont.innerHTML = items.map(({ p, eid, dias, falt, urg }) => {
     const ult = (BI.bit[eid] || [])[0]; const cl = BI.cli[eid];
