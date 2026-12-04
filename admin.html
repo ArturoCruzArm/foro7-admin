@@ -979,7 +979,7 @@ async function cargarAdmin() {
   const [adm, inv, amp, cfg] = await Promise.all([
     sbGet('/rest/v1/evento_admin?select=*,ev:eventos(slug,nombre)&order=orden.asc.nullslast'),
     sbGet('/rest/v1/inventario?select=clave,cantidad,nota'),
-    sbGet('/rest/v1/costos_ampliacion?select=medida,costo'),
+    sbGet('/rest/v1/v_costo_ampliacion?select=medida,costo_sin_marco,costo_con_marco'),
     sbGet('/rest/v1/eventos_config?seccion=eq.contrato&select=evento_id,datos'),
   ]);
   ADMIN = {}; PROJECTS = [];
@@ -988,13 +988,13 @@ async function cargarAdmin() {
     PROJECTS.push({ slug: ev.slug, nombre: ev.nombre, dom: a.dominio, pages: a.paginas || [] });
   }
   INV = {}; inv.forEach(i => INV[i.clave] = { cantidad: i.cantidad, nota: i.nota });
-  COSTO_AMP = {}; amp.forEach(a => COSTO_AMP[a.medida] = +a.costo);
+  COSTO_AMP = {}; amp.forEach(a => COSTO_AMP[a.medida] = { sin: +a.costo_sin_marco || 0, con: +a.costo_con_marco || 0 });
   const slugDe = {}; adm.forEach(a => { if (a.ev) slugDe[a.evento_id] = a.ev.slug; });
   ENTREGABLES = {};
   const evs = await sbGet('/rest/v1/eventos?select=id,slug,tipo&limit=1000'); TIPO_EV = {}; evs.forEach(e => { slugDe[e.id] = slugDe[e.id] || e.slug; TIPO_EV[e.slug] = e.tipo; });
   for (const c of cfg) {
     const d = c.datos || {}; if (!('fotos_impresas' in d || 'ampliacion' in d || 'caja_fotos' in d)) continue;
-    ENTREGABLES[slugDe[c.evento_id]] = { fotos: +d.fotos_impresas || 0, amp: d.ampliacion || false, cajaFotos: d.caja_fotos || false, cajaUsb: !!d.caja_usb, usb: !!d.usb, ...(d.alt_fotos ? { altFotos: d.alt_fotos } : {}) };
+    ENTREGABLES[slugDe[c.evento_id]] = { fotos: +d.fotos_impresas || 0, amp: d.ampliacion || false, ampMed: d.amp_medida || null, ampMarco: d.amp_marco === true || d.amp_marco === 'true', cajaFotos: d.caja_fotos || false, cajaUsb: !!d.caja_usb, usb: !!d.usb, ...(d.alt_fotos ? { altFotos: d.alt_fotos } : {}) };
   }
   try { await loadBI(); } catch (e) { console.warn('BI', e); }  // bitácora y clientes para Entregas/Clientes/Pendientes
   await migrarLocalAdmin();
@@ -1500,8 +1500,18 @@ let _entregasFilter = 'pendientes';
 let ENTREGABLES = {};
 
 // Costos de ampliación por tamaño (impresión+textura+marco)
-// Costo de insumos por medida de ampliación: tabla costos_ampliacion
+// Costo de insumos por medida: vista v_costo_ampliacion (suma de insumos: impresión, tabla/foamboard, textura, hoja adherible y marco)
 let COSTO_AMP = {};
+const AMP_PULG = { '11x14': '28x36', '16x20': '40x50', '20x24': '50x60', '24x32': '60x80', '28x35': '28x36' };
+function costoAmpliacion(e) {
+  if (!e || !e.amp || e.amp === 'pendiente' || e.amp === 'false') return 0;
+  let med = e.ampMed, marco = e.ampMarco;
+  if (!med) { const m = String(e.amp).match(/(\d+)\s*x\s*(\d+)/); if (m) med = m[1] + 'x' + m[2]; marco = marco || /marco/i.test(e.amp); }
+  med = AMP_PULG[med] || med;
+  const c = COSTO_AMP[med]; if (!c) return 0;
+  const n = (String(e.amp).match(/^(\d+)\s+de\s/) || [])[1];  // "2 de 40x50"
+  return (marco ? c.con : c.sin) * (+n || 1);
+}
 
 // localStorage
 
@@ -1610,7 +1620,7 @@ function renderEntregas() {
   function calcEvento(r) {
     const e = ENTREGABLES[r.slug] || { fotos:0, amp:false, cajaFotos:false, cajaUsb:false, usb:false };
     const costoFotos = r.imp * precioImp;
-    const costoAmp = (e.amp && e.amp !== 'pendiente') ? (COSTO_AMP[e.amp] || 0) : 0;
+    const costoAmp = costoAmpliacion(e);
     let costoExtras = 0;
     if (e.usb) costoExtras += precioUsb;
     if (e.cajaUsb) costoExtras += precioCajaUsb;
