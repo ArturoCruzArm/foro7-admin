@@ -2536,7 +2536,7 @@ function renderClientes() {
       <td class="td-center" style="font-weight:600;color:${r.saldo > 0 ? '#f87171' : '#34d399'};">${r.saldo > 0 ? '$'+r.saldo.toLocaleString('es-MX') : 'Liquidado'}</td>
       <td>${phone ? `<a class="wa-btn" href="${waLink}" target="_blank">WhatsApp</a>` : '<span style="color:#4b5563;font-size:.72rem;">sin tel</span>'}</td>
       <td><input class="client-note" value="${(r.nota||'').replace(/"/g,'&quot;')}" placeholder="Nota..." onchange="saveClienteNota('${r.slug}',this.value)"></td>
-      <td><button class="wa-btn" style="cursor:pointer;border:0;background:${(ADMIN[r.slug]||{}).origen_canal ? '#1e3a2e' : '#3a2e1e'}" onclick="abrirBI('${r.slug}')">📊 BI</button></td>
+      <td style="white-space:nowrap">${redesCliente(r.slug)}<button class="wa-btn" style="cursor:pointer;border:0;background:${(ADMIN[r.slug]||{}).origen_canal ? '#1e3a2e' : '#3a2e1e'}" onclick="abrirBI('${r.slug}')">📊 BI</button></td>
     </tr>`;
   }).join('');
 }
@@ -2547,6 +2547,11 @@ function saveClienteNota(slug, val) {
 
 // ── Datos BI por evento (columnas de evento_admin) ──
 const BI_CAMPOS = [
+  ['contacto_canal', 'Canal por el que nos contactó', 'select', ['', 'whatsapp', 'messenger', 'instagram', 'telefono', 'presencial']],
+  ['contacto_whatsapp', 'WhatsApp con el que escribió', 'text'],
+  ['contacto_facebook', 'Cuenta / link de Facebook', 'text'],
+  ['contacto_instagram', 'Usuario de Instagram', 'text'],
+  ['meta_thread_url', 'Link del chat en Business Suite', 'text'],
   ['origen_canal', 'Origen del cliente', 'select', ['', 'google_ads', 'facebook', 'instagram', 'recomendacion', 'cliente_anterior', 'expo', 'otro']],
   ['origen_campana', 'Campaña / anuncio', 'text'],
   ['origen_gclid', 'gclid (si vino "vía Google")', 'text'],
@@ -2563,6 +2568,17 @@ const BI_CAMPOS = [
   ['referidos', 'Referidos (a quién recomendó)', 'text'],
   ['venta_post_evento', 'Venta después del evento ($)', 'number'],
 ];
+
+function redesCliente(slug) {
+  const a = ADMIN[slug] || {}; const out = [];
+  const lk = (href, t, title) => `<a href="${href}" target="_blank" rel="noopener" title="${title}" style="margin-right:4px;text-decoration:none">${t}</a>`;
+  if (a.meta_thread_url && /^https:\/\//.test(a.meta_thread_url)) out.push(lk(a.meta_thread_url, '💬', 'Chat en Business Suite'));
+  const wa = (a.contacto_whatsapp || '').replace(/\D/g, '');
+  if (wa) out.push(lk(`https://wa.me/${wa.length === 10 ? '52' + wa : wa}`, '🟢', 'WhatsApp de contacto'));
+  if (a.contacto_facebook) out.push(lk(/^https:\/\//.test(a.contacto_facebook) ? a.contacto_facebook : `https://www.facebook.com/search/people?q=${encodeURIComponent(a.contacto_facebook)}`, '🔵', 'Facebook'));
+  if (a.contacto_instagram) out.push(lk(`https://instagram.com/${encodeURIComponent(a.contacto_instagram.replace(/^@/, ''))}`, '🟣', 'Instagram'));
+  return out.join('');
+}
 
 function abrirBI(slug) {
   const a = ADMIN[slug]; if (!a) { alert('Este evento no tiene registro en evento_admin'); return; }
