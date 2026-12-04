@@ -2507,6 +2507,7 @@ async function loadClientes() {
 
   const notas = getClienteNotas();
   await loadSaldos();
+  try { await loadBI(); } catch (e) { console.warn('BI', e); }
 
   _clientesRows = evCache.map(p => {
     const ci = contratoInfo[p.slug] || {};
@@ -2547,7 +2548,7 @@ function renderClientes() {
       <td class="td-center" style="font-weight:600;color:${r.saldo > 0 ? '#f87171' : '#34d399'};">${r.saldo > 0 ? '$'+r.saldo.toLocaleString('es-MX') : 'Liquidado'}</td>
       <td>${phone ? `<a class="wa-btn" href="${waLink}" target="_blank">WhatsApp</a>` : '<span style="color:#4b5563;font-size:.72rem;">sin tel</span>'}</td>
       <td><input class="client-note" value="${(r.nota||'').replace(/"/g,'&quot;')}" placeholder="Nota..." onchange="saveClienteNota('${r.slug}',this.value)"></td>
-      <td style="white-space:nowrap">${redesCliente(r.slug)}<button class="wa-btn" style="cursor:pointer;border:0;background:${(ADMIN[r.slug]||{}).origen_canal ? '#1e3a2e' : '#3a2e1e'}" onclick="abrirBI('${r.slug}')">📊 BI</button></td>
+      <td style="white-space:nowrap">${redesCliente(r.slug)}<button class="wa-btn" style="cursor:pointer;border:0;background:${BI.cli[eidDe(r.slug)] ? '#1e3a2e' : '#3a2e1e'}" onclick="abrirBI('${r.slug}')">📊 BI</button></td>
     </tr>`;
   }).join('');
 }
@@ -2557,17 +2558,63 @@ function saveClienteNota(slug, val) {
 }
 
 // ── Pendientes: qué falta en cada evento ──
+// ═══════════════ BI NORMALIZADO ═══════════════
+// Tablas: clientes (eventos.cliente_id), evento_origen, evento_entregas, evento_resultados, evento_bitacora
+const BI = { cli: {}, clientes: {}, org: {}, ent: {}, res: {}, bit: {}, loaded: false };
+const ENTREGA_TIPOS = [
+  ['fotos_digitales', '📸 Fotos digitales / selector (meta: día siguiente)'],
+  ['video', '🎞️ Video (meta: ≤7 días)'],
+  ['seleccion_impresas', '🖼️ Cliente eligió impresas'],
+  ['impresas', '🖨️ Impresas entregadas'],
+  ['ampliacion', '🖼️ Ampliación entregada'],
+  ['fotolibro', '📘 Fotolibro entregado'],
+  ['usb', '💾 USB entregada'],
+];
+const ORIGEN_CANALES = ['', 'google_ads', 'facebook', 'instagram', 'recomendacion', 'cliente_anterior', 'expo', 'otro'];
+const CONTACTO_CANALES = ['', 'whatsapp', 'messenger', 'instagram', 'telefono', 'presencial'];
+
+function eidDe(slug) { return (ADMIN[slug] || {}).evento_id || ((evCache || []).find(e => e.slug === slug) || {}).eid; }
+
+async function loadBI(force) {
+  if (BI.loaded && !force) return;
+  const [evs, cls, org, ent, res, bit] = await Promise.all([
+    sbGet('/rest/v1/eventos?select=id,cliente_id&cliente_id=not.is.null'),
+    sbGet('/rest/v1/clientes?select=*'),
+    sbGet('/rest/v1/evento_origen?select=*'),
+    sbGet('/rest/v1/evento_entregas?select=*'),
+    sbGet('/rest/v1/evento_resultados?select=*'),
+    sbGet('/rest/v1/evento_bitacora?select=*&order=fecha.desc,creado.desc'),
+  ]);
+  BI.clientes = {}; (cls || []).forEach(c => BI.clientes[c.id] = c);
+  BI.cli = {}; (evs || []).forEach(e => BI.cli[e.id] = BI.clientes[e.cliente_id]);
+  BI.org = {}; (org || []).forEach(o => BI.org[o.evento_id] = o);
+  BI.ent = {}; (ent || []).forEach(x => (BI.ent[x.evento_id] = BI.ent[x.evento_id] || {})[x.tipo] = x);
+  BI.res = {}; (res || []).forEach(r => BI.res[r.evento_id] = r);
+  BI.bit = {}; (bit || []).forEach(b => (BI.bit[b.evento_id] = BI.bit[b.evento_id] || []).push(b));
+  BI.loaded = true;
+}
+
+async function sbUpsert(tabla, fila, onConflict) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabla}?on_conflict=${onConflict}`, {
+    method: 'POST', headers: { ...SB_H, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(fila) });
+  if (!r.ok) throw new Error(await r.text());
+  return (await r.json())[0];
+}
+
+// ── Pendientes: qué falta en cada evento ──
 async function renderPendientes() {
   const cont = document.getElementById('pend-lista'); if (!cont) return;
   if (!evCache) { cont.innerHTML = '<p style="color:#9ca3af">Cargando datos…</p>'; setTimeout(renderPendientes, 1500); return; }
   try { await loadSaldos(); } catch (e) {}
+  try { await loadBI(); } catch (e) { console.warn('BI', e); }
   const hoy = new Date(); hoy.setHours(0,0,0,0);
   const incluirEnt = document.getElementById('pend-todos')?.checked;
   const ETAPAS = typeof PIPELINE_STAGES !== 'undefined' ? PIPELINE_STAGES : [];
   const money = n => '$' + Math.round(n).toLocaleString('es-MX');
   let totSaldo = 0, nUrg = 0;
   const items = evCache.map(p => {
-    const a = ADMIN[p.slug] || {}; const s = SALDOS[p.slug];
+    const a = ADMIN[p.slug] || {}; const s = SALDOS[p.slug]; const eid = eidDe(p.slug);
+    const cl = BI.cli[eid]; const ent = BI.ent[eid] || {}; const res = BI.res[eid] || {}; const org = BI.org[eid];
     if (a.entregado && !incluirEnt && !(s && s.saldo > 0)) return null;
     const f = p.fecha ? new Date(p.fecha + 'T00:00:00') : null;
     const dias = f ? Math.round((f - hoy) / 864e5) : null;
@@ -2576,102 +2623,132 @@ async function renderPendientes() {
     const falt = [];
     if (s && s.saldo > 0) { falt.push(['💰', `Cobrar saldo ${money(s.saldo)}`, pasado || dias <= 8]); totSaldo += s.saldo; }
     if (!s) falt.push(['📄', 'Cargar contrato y total', false]);
-    if (!a.contacto_whatsapp && !a.meta_thread_url) falt.push(['📱', 'Registrar WhatsApp del cliente', false]);
+    if (!cl) falt.push(['📱', 'Ligar cliente (WhatsApp / Facebook)', false]);
+    if (!org || !org.canal) falt.push(['🧭', '¿Cómo nos conoció? (origen)', false]);
     if (dias !== null && dias >= 0 && dias <= 7) falt.push(['📅', dias === 0 ? 'El evento es HOY' : `Evento en ${dias} día${dias === 1 ? '' : 's'}`, true]);
     if (pasado && !a.entregado) {
       const et = a.pipeline_etapa || 0;
       falt.push(['🎬', `Trabajo: ${ETAPAS[et] || 'Pendiente edicion'}`, -dias > 30]);
-      if (!p.total) falt.push(['🖼️', 'Cliente no ha elegido fotos en el selector', -dias > 14]);
-      if (!a.fecha_entrega_fotos) falt.push(['📸', 'Registrar entrega de fotos digitales', false]);
-      if (!a.fecha_entrega_video) falt.push(['🎞️', 'Registrar entrega de video', false]);
-      if (a.satisfaccion == null && et >= 4) falt.push(['⭐', 'Pedir reseña / satisfacción', false]);
+      if (!p.total && !ent.seleccion_impresas) falt.push(['🖼️', 'Cliente no ha elegido fotos en el selector', -dias > 14]);
+      if (!ent.fotos_digitales) falt.push(['📸', 'Entregar / registrar fotos digitales', -dias > 3]);
+      if (!ent.video) falt.push(['🎞️', 'Entregar / registrar video', -dias > 10]);
+      if (ent.seleccion_impresas && !ent.impresas) falt.push(['🖨️', 'Imprimir y entregar impresas', false]);
     }
+    if ((pasado || a.entregado) && res.satisfaccion == null && (a.entregado || (a.pipeline_etapa || 0) >= 4)) falt.push(['⭐', 'Pedir reseña / satisfacción', false]);
     if (!falt.length) return null;
     const urg = falt.some(x => x[2]); if (urg) nUrg++;
-    return { p, a, dias, falt, urg };
+    return { p, eid, dias, falt, urg };
   }).filter(Boolean).sort((x, y) => (y.urg - x.urg) || ((x.dias ?? 999) - (y.dias ?? 999)));
   document.getElementById('pend-resumen').innerHTML = [
     ['Eventos con pendientes', items.length, '#e1e4ed'], ['Urgentes', nUrg, '#f87171'], ['Saldo por cobrar', money(totSaldo), '#fbbf24']
   ].map(([l, v, c]) => `<div style="background:#1a1d27;border:1px solid #2d3142;border-radius:8px;padding:8px 14px"><div style="font-size:.7rem;color:#9ca3af">${l}</div><div style="font-size:1.2rem;font-weight:700;color:${c}">${v}</div></div>`).join('');
   const esc = t => String(t || '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
-  cont.innerHTML = items.map(({ p, a, dias, falt, urg }) => `
+  cont.innerHTML = items.map(({ p, eid, dias, falt, urg }) => {
+    const ult = (BI.bit[eid] || [])[0]; const cl = BI.cli[eid];
+    return `
     <div style="background:#1a1d27;border:1px solid ${urg ? '#7f1d1d' : '#2d3142'};border-left:4px solid ${urg ? '#f87171' : '#4b5563'};border-radius:8px;padding:10px 12px;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div><b style="color:#e1e4ed">${esc(p.nombre)}</b> <span style="color:#6b7280;font-size:.75rem">${p.fecha || ''}${dias !== null ? (dias < 0 ? ` · hace ${-dias} día${dias === -1 ? '' : 's'}` : dias === 0 ? ' · HOY' : ` · en ${dias} día${dias === 1 ? '' : 's'}`) : ''}</span></div>
+        <div><b style="color:#e1e4ed">${esc(p.nombre)}</b> <span style="color:#6b7280;font-size:.75rem">${p.fecha || ''}${dias !== null ? (dias < 0 ? ` · hace ${-dias} día${dias === -1 ? '' : 's'}` : dias === 0 ? ' · HOY' : ` · en ${dias} día${dias === 1 ? '' : 's'}`) : ''}${cl ? ' · ' + esc(cl.nombre_whatsapp || cl.nombre) : ''}</span></div>
         <div>${redesCliente(p.slug)}<button class="wa-btn" style="cursor:pointer;border:0" onclick="abrirBI('${p.slug}')">📊 BI</button></div>
       </div>
       <ul style="margin:6px 0 0;padding-left:0;list-style:none;font-size:.82rem">${falt.map(([i, t, u]) => `<li style="color:${u ? '#fca5a5' : '#cbd5e1'}">${i} ${t}</li>`).join('')}</ul>
-      ${a.entrega_notas ? `<div style="margin-top:6px;font-size:.75rem;color:#9ca3af">📝 ${esc(a.entrega_notas)}</div>` : ''}
-    </div>`).join('') || '<p style="color:#34d399">✅ Sin pendientes</p>';
+      ${ult ? `<div style="margin-top:6px;font-size:.75rem;color:#9ca3af">📝 ${esc(ult.fecha)} · ${esc(ult.nota)}</div>` : ''}
+    </div>`; }).join('') || '<p style="color:#34d399">✅ Sin pendientes</p>';
 }
 
-// ── Datos BI por evento (columnas de evento_admin) ──
-const BI_CAMPOS = [
-  ['contacto_canal', 'Canal por el que nos contactó', 'select', ['', 'whatsapp', 'messenger', 'instagram', 'telefono', 'presencial']],
-  ['contacto_whatsapp', 'WhatsApp con el que escribió', 'text'],
-  ['contacto_facebook', 'Cuenta / link de Facebook', 'text'],
-  ['contacto_instagram', 'Usuario de Instagram', 'text'],
-  ['meta_thread_url', 'Link del chat en Business Suite', 'text'],
-  ['origen_canal', 'Origen del cliente', 'select', ['', 'google_ads', 'facebook', 'instagram', 'recomendacion', 'cliente_anterior', 'expo', 'otro']],
-  ['origen_campana', 'Campaña / anuncio', 'text'],
-  ['origen_gclid', 'gclid (si vino "vía Google")', 'text'],
-  ['fecha_primer_contacto', 'Primer contacto', 'date'],
-  ['fecha_contrato', 'Fecha de contrato', 'date'],
-  ['fecha_entrega_fotos', 'Entrega fotos digitales (meta: día siguiente)', 'date'],
-  ['fecha_entrega_video', 'Entrega video (meta: ≤7 días)', 'date'],
-  ['fecha_seleccion_impresas', 'Cliente eligió impresas', 'date'],
-  ['fecha_entrega_impresas', 'Entrega impresas', 'date'],
-  ['satisfaccion', 'Satisfacción (1-5)', 'select', ['', '1', '2', '3', '4', '5']],
-  ['resena_google', 'Dejó reseña en Google', 'bool'],
-  ['resena_url', 'Link de la reseña', 'text'],
-  ['permiso_portafolio', 'Permiso para portafolio', 'bool'],
-  ['referidos', 'Referidos (a quién recomendó)', 'text'],
-  ['venta_post_evento', 'Venta después del evento ($)', 'number'],
-];
-
 function redesCliente(slug) {
-  const a = ADMIN[slug] || {}; const out = [];
+  const c = BI.cli[eidDe(slug)]; if (!c) return '';
+  const out = [];
   const lk = (href, t, title) => `<a href="${href}" target="_blank" rel="noopener" title="${title}" style="margin-right:4px;text-decoration:none">${t}</a>`;
-  if (a.meta_thread_url && /^https:\/\//.test(a.meta_thread_url)) out.push(lk(a.meta_thread_url, '💬', 'Chat en Business Suite'));
-  const wa = (a.contacto_whatsapp || '').replace(/\D/g, '');
-  if (wa) out.push(lk(`https://wa.me/${wa.length === 10 ? '52' + wa : wa}`, '🟢', 'WhatsApp de contacto'));
-  if (a.contacto_facebook) out.push(lk(/^https:\/\//.test(a.contacto_facebook) ? a.contacto_facebook : `https://www.facebook.com/search/people?q=${encodeURIComponent(a.contacto_facebook)}`, '🔵', 'Facebook'));
-  if (a.contacto_instagram) out.push(lk(`https://instagram.com/${encodeURIComponent(a.contacto_instagram.replace(/^@/, ''))}`, '🟣', 'Instagram'));
+  if (c.meta_thread_url && /^https:\/\//.test(c.meta_thread_url)) out.push(lk(c.meta_thread_url, '💬', 'Chat en Business Suite'));
+  const wa = (c.whatsapp || '').replace(/\D/g, '');
+  if (wa) out.push(lk(`https://wa.me/${wa.length === 10 ? '52' + wa : wa}`, '🟢', 'WhatsApp: ' + (c.nombre_whatsapp || '')));
+  if (c.facebook) out.push(lk(/^https:\/\//.test(c.facebook) ? c.facebook : `https://www.facebook.com/search/people?q=${encodeURIComponent(c.facebook)}`, '🔵', 'Facebook'));
+  if (c.instagram) out.push(lk(`https://instagram.com/${encodeURIComponent(c.instagram.replace(/^@/, ''))}`, '🟣', 'Instagram'));
   return out.join('');
 }
 
-function abrirBI(slug) {
-  const a = ADMIN[slug]; if (!a) { alert('Este evento no tiene registro en evento_admin'); return; }
+async function abrirBI(slug) {
+  const eid = eidDe(slug); if (!eid) { alert('No encuentro el evento en Supabase'); return; }
+  try { await loadBI(); } catch (e) {}
   document.getElementById('bi-modal')?.remove();
-  const esc = v => String(v ?? '').replace(/"/g, '&quot;');
-  const fila = ([k, label, tipo, opts]) => {
-    const v = a[k];
-    let input;
-    if (tipo === 'select') input = `<select data-k="${k}" data-t="${tipo}">${opts.map(o => `<option ${String(v ?? '') === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-    else if (tipo === 'bool') input = `<select data-k="${k}" data-t="bool"><option value="" ${v == null ? 'selected' : ''}></option><option value="true" ${v === true ? 'selected' : ''}>Sí</option><option value="false" ${v === false ? 'selected' : ''}>No</option></select>`;
-    else input = `<input type="${tipo}" data-k="${k}" data-t="${tipo}" value="${esc(v)}">`;
-    return `<label style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin:6px 0;font-size:.8rem;color:#cbd5e1">${label}${input}</label>`;
-  };
+  const c = BI.cli[eid] || {}, o = BI.org[eid] || {}, r = BI.res[eid] || {}, en = BI.ent[eid] || {}, bit = BI.bit[eid] || [];
+  const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const L = (label, input) => `<label style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin:5px 0;font-size:.8rem;color:#cbd5e1">${label}${input}</label>`;
+  const inp = (g, k, v, t = 'text') => `<input type="${t}" data-g="${g}" data-k="${k}" value="${esc(v)}">`;
+  const sel = (g, k, v, opts) => `<select data-g="${g}" data-k="${k}">${opts.map(x => `<option ${String(v ?? '') === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+  const bool = (g, k, v) => `<select data-g="${g}" data-k="${k}" data-t="bool"><option value=""></option><option value="true" ${v === true ? 'selected' : ''}>Sí</option><option value="false" ${v === false ? 'selected' : ''}>No</option></select>`;
+  const H = t => `<h4 style="margin:12px 0 4px;color:#d4b26a;font-size:.85rem;border-bottom:1px solid #2d3142;padding-bottom:3px">${t}</h4>`;
   const m = document.createElement('div');
   m.id = 'bi-modal';
   m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';
-  m.innerHTML = `<div style="background:#1a1d27;border:1px solid #2d3142;border-radius:10px;padding:18px;width:min(460px,94vw);max-height:90vh;overflow:auto">
-    <h3 style="margin:0 0 10px;color:#e1e4ed;font-size:1rem">📊 Datos BI — ${slug}</h3>
-    ${BI_CAMPOS.map(fila).join('')}
+  m.innerHTML = `<div style="background:#1a1d27;border:1px solid #2d3142;border-radius:10px;padding:18px;width:min(520px,95vw);max-height:92vh;overflow:auto">
+    <h3 style="margin:0 0 4px;color:#e1e4ed;font-size:1rem">📊 ${slug}</h3>
+    ${H('👤 Cliente' + (c.id ? '' : ' (nuevo)'))}
+    ${L('Nombre', inp('cli', 'nombre', c.nombre))}
+    ${L('WhatsApp (10 dígitos)', inp('cli', 'whatsapp', c.whatsapp))}
+    ${L('Nombre en mi WhatsApp', inp('cli', 'nombre_whatsapp', c.nombre_whatsapp))}
+    ${L('Canal de contacto', sel('cli', 'canal_contacto', c.canal_contacto, CONTACTO_CANALES))}
+    ${L('Facebook (link o nombre)', inp('cli', 'facebook', c.facebook))}
+    ${L('Instagram', inp('cli', 'instagram', c.instagram))}
+    ${L('Link del chat en Business Suite', inp('cli', 'meta_thread_url', c.meta_thread_url))}
+    ${H('🧭 Origen de este evento')}
+    ${L('¿Cómo nos conoció?', sel('org', 'canal', o.canal, ORIGEN_CANALES))}
+    ${L('Recomendado por', inp('org', 'recomendado_por', o.recomendado_por))}
+    ${L('Campaña / anuncio', inp('org', 'campana', o.campana))}
+    ${L('gclid (vía Google)', inp('org', 'gclid', o.gclid))}
+    ${L('Primer contacto', inp('org', 'fecha_primer_contacto', o.fecha_primer_contacto, 'date'))}
+    ${L('Fecha de contrato', inp('org', 'fecha_contrato', o.fecha_contrato, 'date'))}
+    ${H('📦 Entregas')}
+    ${ENTREGA_TIPOS.map(([t, label]) => L(label, inp('ent', t, (en[t] || {}).fecha, 'date'))).join('')}
+    ${H('⭐ Resultados')}
+    ${L('Satisfacción (1-5)', sel('res', 'satisfaccion', r.satisfaccion, ['', '1', '2', '3', '4', '5']))}
+    ${L('Reseña en Google', bool('res', 'resena_google', r.resena_google))}
+    ${L('Link de la reseña', inp('res', 'resena_url', r.resena_url))}
+    ${L('Permiso para portafolio', bool('res', 'permiso_portafolio', r.permiso_portafolio))}
+    ${L('Referidos', inp('res', 'referidos', r.referidos))}
+    ${L('Venta después del evento ($)', inp('res', 'venta_post_evento', r.venta_post_evento, 'number'))}
+    ${H('📝 Bitácora')}
+    <textarea id="bi-nota" rows="2" placeholder="Nuevo avance (se guarda con fecha de hoy)" style="width:100%;box-sizing:border-box"></textarea>
+    <div style="max-height:140px;overflow:auto;font-size:.75rem;color:#9ca3af;margin-top:4px">${bit.map(b => `<div style="margin:3px 0">${esc(b.fecha)} · ${esc(b.canal || '')} · ${esc(b.nota)}</div>`).join('') || 'Sin notas'}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button onclick="document.getElementById('bi-modal').remove()">Cancelar</button>
       <button id="bi-guardar" style="background:#34d399;color:#0f1117;border:0;padding:6px 14px;border-radius:6px;font-weight:700">Guardar</button>
     </div></div>`;
   document.body.appendChild(m);
   m.querySelector('#bi-guardar').onclick = async () => {
-    const campos = {};
-    m.querySelectorAll('[data-k]').forEach(el => {
-      const raw = el.value.trim(), t = el.dataset.t;
-      campos[el.dataset.k] = raw === '' ? null : t === 'bool' ? raw === 'true' : (t === 'number' || el.dataset.k === 'satisfaccion') ? Number(raw) : raw;
+    const g = { cli: {}, org: {}, ent: {}, res: {} };
+    m.querySelectorAll('[data-g]').forEach(el => {
+      const raw = el.value.trim();
+      g[el.dataset.g][el.dataset.k] = raw === '' ? null : el.dataset.t === 'bool' ? raw === 'true' : ['satisfaccion', 'venta_post_evento'].includes(el.dataset.k) ? Number(raw) : raw;
     });
-    const r = await guardarAdmin(slug, campos);
-    if (r && r.ok === false) { alert('No se pudo guardar'); return; }
-    m.remove(); renderClientes();
+    if (g.cli.whatsapp) g.cli.whatsapp = g.cli.whatsapp.replace(/\D/g, '').slice(-10);
+    try {
+      // Cliente
+      if (Object.values(g.cli).some(v => v != null)) {
+        if (!g.cli.nombre) g.cli.nombre = g.cli.nombre_whatsapp || slug;
+        let cid = c.id;
+        if (cid) await sbSend('PATCH', `/rest/v1/clientes?id=eq.${cid}`, g.cli);
+        else {
+          const ex = g.cli.whatsapp ? (await sbGet(`/rest/v1/clientes?select=id&whatsapp=eq.${g.cli.whatsapp}`))[0] : null;
+          if (ex) { cid = ex.id; await sbSend('PATCH', `/rest/v1/clientes?id=eq.${cid}`, g.cli); }
+          else cid = (await sbUpsert('clientes', g.cli, 'id')).id;
+          await sbSend('PATCH', `/rest/v1/eventos?id=eq.${eid}`, { cliente_id: cid });
+        }
+      }
+      if (Object.values(g.org).some(v => v != null) || BI.org[eid]) await sbUpsert('evento_origen', { evento_id: eid, ...g.org }, 'evento_id');
+      if (Object.values(g.res).some(v => v != null) || BI.res[eid]) await sbUpsert('evento_resultados', { evento_id: eid, ...g.res }, 'evento_id');
+      for (const [tipo, fecha] of Object.entries(g.ent)) {
+        if (fecha) { if ((en[tipo] || {}).fecha !== fecha) await sbUpsert('evento_entregas', { evento_id: eid, tipo, fecha }, 'evento_id,tipo'); }
+        else if (en[tipo]) await sbSend('DELETE', `/rest/v1/evento_entregas?id=eq.${en[tipo].id}`);
+      }
+      const nota = m.querySelector('#bi-nota').value.trim();
+      if (nota) await sbSend('POST', '/rest/v1/evento_bitacora', { evento_id: eid, nota, canal: 'admin' });
+    } catch (e) { alert('No se pudo guardar: ' + e.message); return; }
+    m.remove();
+    await loadBI(true);
+    if (typeof renderClientes === 'function' && document.getElementById('tbl-clientes-body')) renderClientes();
+    if (document.getElementById('tab-pendientes')?.classList.contains('active')) renderPendientes();
   };
 }
 
