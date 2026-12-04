@@ -263,6 +263,7 @@
 
 <div class="tab-bar">
   <button class="tab-btn active" onclick="switchTab('dashboard')">Dashboard</button>
+  <button class="tab-btn" onclick="switchTab('pendientes')">📋 Pendientes</button>
   <button class="tab-btn" onclick="switchTab('entregas')">Entregas y Costos</button>
   <button class="tab-btn" onclick="switchTab('pagos')">Pagos</button>
   <button class="tab-btn" onclick="switchTab('calendario')">Calendario</button>
@@ -543,6 +544,15 @@
 </div><!-- /tab-pipeline -->
 
 <!-- ═══════════════ TAB: CLIENTES ═══════════════ -->
+<div id="tab-pendientes" class="tab-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+    <h2 style="margin:0;font-size:1.05rem;color:#e1e4ed">📋 Lo que tengo pendiente</h2>
+    <label style="font-size:.8rem;color:#9ca3af"><input type="checkbox" id="pend-todos" onchange="renderPendientes()"> Incluir entregados</label>
+  </div>
+  <div id="pend-resumen" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
+  <div id="pend-lista"></div>
+</div>
+
 <div id="tab-clientes" class="tab-panel">
 <div class="section">
   <h2>Directorio de clientes
@@ -854,6 +864,7 @@ function switchTab(tab) {
   document.getElementById('tab-' + tab).classList.add('active');
   document.querySelector(`.tab-btn[onclick*="${tab}"]`).classList.add('active');
   if (tab === 'entregas' && !_entregasLoaded) loadEntregas();
+  if (tab === 'pendientes' && typeof renderPendientes === 'function') renderPendientes();
   sessionStorage.setItem('f7_tab', tab);
 }
 
@@ -2543,6 +2554,55 @@ function renderClientes() {
 
 function saveClienteNota(slug, val) {
   guardarAdmin(slug, { cliente_nota: val || null });
+}
+
+// ── Pendientes: qué falta en cada evento ──
+async function renderPendientes() {
+  const cont = document.getElementById('pend-lista'); if (!cont) return;
+  if (!evCache) { cont.innerHTML = '<p style="color:#9ca3af">Cargando datos…</p>'; setTimeout(renderPendientes, 1500); return; }
+  try { await loadSaldos(); } catch (e) {}
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const incluirEnt = document.getElementById('pend-todos')?.checked;
+  const ETAPAS = typeof PIPELINE_STAGES !== 'undefined' ? PIPELINE_STAGES : [];
+  const money = n => '$' + Math.round(n).toLocaleString('es-MX');
+  let totSaldo = 0, nUrg = 0;
+  const items = evCache.map(p => {
+    const a = ADMIN[p.slug] || {}; const s = SALDOS[p.slug];
+    if (a.entregado && !incluirEnt && !(s && s.saldo > 0)) return null;
+    const f = p.fecha ? new Date(p.fecha + 'T00:00:00') : null;
+    const dias = f ? Math.round((f - hoy) / 864e5) : null;
+    if (dias !== null && dias < -150 && !(s && s.saldo > 0)) return null;
+    const pasado = dias !== null && dias < 0;
+    const falt = [];
+    if (s && s.saldo > 0) { falt.push(['💰', `Cobrar saldo ${money(s.saldo)}`, pasado || dias <= 8]); totSaldo += s.saldo; }
+    if (!s) falt.push(['📄', 'Cargar contrato y total', false]);
+    if (!a.contacto_whatsapp && !a.meta_thread_url) falt.push(['📱', 'Registrar WhatsApp del cliente', false]);
+    if (dias !== null && dias >= 0 && dias <= 7) falt.push(['📅', dias === 0 ? 'El evento es HOY' : `Evento en ${dias} día${dias === 1 ? '' : 's'}`, true]);
+    if (pasado && !a.entregado) {
+      const et = a.pipeline_etapa || 0;
+      falt.push(['🎬', `Trabajo: ${ETAPAS[et] || 'Pendiente edicion'}`, -dias > 30]);
+      if (!p.total) falt.push(['🖼️', 'Cliente no ha elegido fotos en el selector', -dias > 14]);
+      if (!a.fecha_entrega_fotos) falt.push(['📸', 'Registrar entrega de fotos digitales', false]);
+      if (!a.fecha_entrega_video) falt.push(['🎞️', 'Registrar entrega de video', false]);
+      if (a.satisfaccion == null && et >= 4) falt.push(['⭐', 'Pedir reseña / satisfacción', false]);
+    }
+    if (!falt.length) return null;
+    const urg = falt.some(x => x[2]); if (urg) nUrg++;
+    return { p, a, dias, falt, urg };
+  }).filter(Boolean).sort((x, y) => (y.urg - x.urg) || ((x.dias ?? 999) - (y.dias ?? 999)));
+  document.getElementById('pend-resumen').innerHTML = [
+    ['Eventos con pendientes', items.length, '#e1e4ed'], ['Urgentes', nUrg, '#f87171'], ['Saldo por cobrar', money(totSaldo), '#fbbf24']
+  ].map(([l, v, c]) => `<div style="background:#1a1d27;border:1px solid #2d3142;border-radius:8px;padding:8px 14px"><div style="font-size:.7rem;color:#9ca3af">${l}</div><div style="font-size:1.2rem;font-weight:700;color:${c}">${v}</div></div>`).join('');
+  const esc = t => String(t || '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+  cont.innerHTML = items.map(({ p, a, dias, falt, urg }) => `
+    <div style="background:#1a1d27;border:1px solid ${urg ? '#7f1d1d' : '#2d3142'};border-left:4px solid ${urg ? '#f87171' : '#4b5563'};border-radius:8px;padding:10px 12px;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div><b style="color:#e1e4ed">${esc(p.nombre)}</b> <span style="color:#6b7280;font-size:.75rem">${p.fecha || ''}${dias !== null ? (dias < 0 ? ` · hace ${-dias} día${dias === -1 ? '' : 's'}` : dias === 0 ? ' · HOY' : ` · en ${dias} día${dias === 1 ? '' : 's'}`) : ''}</span></div>
+        <div>${redesCliente(p.slug)}<button class="wa-btn" style="cursor:pointer;border:0" onclick="abrirBI('${p.slug}')">📊 BI</button></div>
+      </div>
+      <ul style="margin:6px 0 0;padding-left:0;list-style:none;font-size:.82rem">${falt.map(([i, t, u]) => `<li style="color:${u ? '#fca5a5' : '#cbd5e1'}">${i} ${t}</li>`).join('')}</ul>
+      ${a.entrega_notas ? `<div style="margin-top:6px;font-size:.75rem;color:#9ca3af">📝 ${esc(a.entrega_notas)}</div>` : ''}
+    </div>`).join('') || '<p style="color:#34d399">✅ Sin pendientes</p>';
 }
 
 // ── Datos BI por evento (columnas de evento_admin) ──
